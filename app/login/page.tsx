@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { siteConfig } from "@/config/site";
+import { siteConfig, quizConfig } from "@/config/site";
 import {
   Shield,
   Laptop,
@@ -131,7 +131,7 @@ export default function LoginPage() {
 
           <div>
             <h1 className="text-2xl sm:text-3xl font-cinzel font-extrabold text-[#ffd700] tracking-wider drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-              Debugging Authentication
+              {quizConfig.eventName} Sign In
             </h1>
           </div>
         </div>

@@ -10,7 +10,16 @@ import {
   QuizStoreData,
 } from "./quiz-types";
 import { db } from "./firebase";
-import { doc, getDoc, setDoc, deleteDoc, collection, getDocs } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
 
 export const DEFAULT_ROUNDS: QuizRound[] = [
   {
@@ -212,6 +221,7 @@ export async function resetToSampleData(): Promise<void> {
 }
 
 // Results Management
+// Results Management
 export function getResults(): QuizResult[] {
   const store = getLocalStore();
   return (store.results || []).sort((a, b) => {
@@ -220,6 +230,49 @@ export function getResults(): QuizResult[] {
     }
     return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
   });
+}
+
+// Fetch all live results from Firebase Database for 200+ candidates
+export async function fetchResultsFromDB(): Promise<QuizResult[]> {
+  try {
+    const res = await fetch("/api/quiz/results", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.results)) {
+        const store = getLocalStore();
+        store.results = data.results;
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(quizConfig.storageKey, JSON.stringify(store));
+          } catch (_) {}
+        }
+        return data.results;
+      }
+    }
+  } catch (err) {
+    console.warn("fetchResultsFromDB error:", err);
+  }
+
+  // Direct Firestore fallback
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "quiz_results"));
+      const results: QuizResult[] = [];
+      snap.forEach((d) => {
+        const item = d.data() as QuizResult;
+        if (item && item.userId && !results.some((r) => r.userId === item.userId)) {
+          results.push(item);
+        }
+      });
+      results.sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
+      });
+      return results;
+    } catch (_) {}
+  }
+
+  return getResults();
 }
 
 export async function addResult(result: QuizResult): Promise<void> {
@@ -240,7 +293,16 @@ export async function addResult(result: QuizResult): Promise<void> {
     }
   }
 
-  // Also persist result to Firebase Firestore
+  // 1. Post to /api/quiz/results for backend Firestore persistence
+  try {
+    fetch("/api/quiz/results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ result }),
+    }).catch((e) => console.warn("API addResult error:", e));
+  } catch (_) {}
+
+  // 2. Direct client-side persist to Firebase Firestore
   if (db) {
     try {
       await setDoc(doc(db, "quiz_results", result.id), result, { merge: true });
@@ -256,6 +318,29 @@ export function hasUserSubmitted(userId: string): boolean {
   return store.results.some((r) => r.userId.toLowerCase() === userId.toLowerCase());
 }
 
+export async function checkUserSubmittedAsync(userId: string): Promise<boolean> {
+  if (!userId) return false;
+  if (hasUserSubmitted(userId)) return true;
+
+  try {
+    const res = await fetch(`/api/quiz/results?userId=${encodeURIComponent(userId)}`, { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.hasSubmitted) return true;
+    }
+  } catch (_) {}
+
+  if (db) {
+    try {
+      const q = query(collection(db, "quiz_results"), where("userId", "==", userId));
+      const snap = await getDocs(q);
+      if (!snap.empty) return true;
+    } catch (_) {}
+  }
+
+  return false;
+}
+
 export async function clearResults(): Promise<void> {
   const store = getLocalStore();
   store.results = [];
@@ -264,6 +349,10 @@ export async function clearResults(): Promise<void> {
       localStorage.setItem(quizConfig.storageKey, JSON.stringify(store));
     } catch (e) {}
   }
+
+  try {
+    await fetch("/api/quiz/results", { method: "DELETE" }).catch(() => {});
+  } catch (_) {}
 
   if (db) {
     try {

@@ -13,12 +13,13 @@ import {
   Award,
 } from "lucide-react";
 import { quizConfig } from "@/config/quiz-config";
-import { getResults, clearResults } from "@/lib/quiz-store";
+import { getResults, clearResults, fetchResultsFromDB } from "@/lib/quiz-store";
 import { QuizResult } from "@/lib/quiz-types";
 
 export default function AdminLeaderboardPage() {
   const [results, setResults] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [confirmClearModal, setConfirmClearModal] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -28,20 +29,40 @@ export default function AdminLeaderboardPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const loadData = () => {
-    setIsLoading(true);
+  const loadData = async (isManual = false) => {
+    if (isManual) setIsRefreshing(true);
     try {
-      const data = getResults();
-      setResults(data);
+      // 1. Initial cached/local load
+      const cached = getResults();
+      if (cached.length > 0 && !isManual) {
+        setResults(cached);
+      }
+
+      // 2. Live fetch from Firebase Firestore for all candidate submissions
+      const live = await fetchResultsFromDB();
+      setResults(live);
+      if (isManual) {
+        showToast("success", `Leaderboard updated: ${live.length} candidates loaded.`);
+      }
     } catch (err: any) {
-      showToast("error", "Failed to load leaderboard results.");
+      if (isManual) showToast("error", "Failed to load live leaderboard results.");
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
     loadData();
+
+    // Auto-refresh every 12 seconds during competition for live 200+ candidates
+    const interval = setInterval(() => {
+      fetchResultsFromDB().then((live) => {
+        if (Array.isArray(live)) setResults(live);
+      }).catch(() => {});
+    }, 12000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const handleDownloadCSV = () => {
@@ -153,7 +174,8 @@ export default function AdminLeaderboardPage() {
 
         <div className="flex items-center gap-2.5">
           <button
-            onClick={loadData}
+            type="button"
+            onClick={() => loadData(true)}
             className="p-2.5 rounded-xl border border-[#c5a059]/30 bg-[#131722] text-[#ffd700] hover:border-[#ffd700] transition-all cursor-pointer"
             title="Refresh Leaderboard"
           >
