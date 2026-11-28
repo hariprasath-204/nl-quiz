@@ -128,7 +128,7 @@ export default function ExamWaitingPage() {
             Waiting for Event to Start
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto font-sans leading-relaxed">
-            The examination hall is currently locked. The synchronized timer and coding terminal will launch automatically the moment the Event Administrator starts the event.
+            The examination hall is currently locked. The synchronized quiz arena will launch automatically the moment the Event Administrator starts the event.
           </p>
         </div>
 
@@ -170,7 +170,7 @@ export default function ExamWaitingPage() {
                 </div>
                 <div className="hidden sm:block w-px h-8 bg-slate-800" />
                 <div className="space-y-1">
-                  <span className="text-slate-400 block text-[11px] font-sans">TERMINAL DISPATCH</span>
+                  <span className="text-slate-400 block text-[11px] font-sans">ARENA DISPATCH</span>
                   <span className="text-emerald-400 font-bold">AUTOMATIC AUTO-LAUNCH</span>
                 </div>
               </div>

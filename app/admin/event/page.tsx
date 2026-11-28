@@ -133,7 +133,7 @@ export default function EventManagementPage() {
     let message = `Are you sure you want to ${label} the event? This affects all participating teams in real-time.`;
 
     if (status === "live") {
-      message = `Start NATIONAL LEVEL DEBUGGING 2k26 now? This will launch the synchronized ${mins > 0 ? `${mins}-minute ` : ""}countdown across all participant terminals simultaneously.`;
+      message = `Start NATIONAL LEVEL QUIZ 2k26 now? This will launch the synchronized ${mins > 0 ? `${mins}-minute ` : ""}countdown across all participant terminals simultaneously.`;
     } else if (status === "ended") {
       message = `Are you sure you want to END the event? Active participant terminals will be immediately stopped and redirected to the Ended page.`;
     }

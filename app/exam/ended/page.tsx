@@ -50,7 +50,7 @@ export default function ExamEndedPage() {
             Event Ended
           </h1>
           <p className="text-xs text-slate-400 font-sans">
-            NATIONAL LEVEL DEBUGGING 2k26 has officially been concluded by the event administration.
+            NATIONAL LEVEL QUIZ 2k26 has officially been concluded by the event administration.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export default function ExamEndedPage() {
             <span>All Solutions Archived</span>
           </div>
           <p className="text-slate-300">
-            The coding arena has been closed. All candidate progress and submissions have been safely stored for official judging and leaderboard compilation.
+            The quiz arena has been closed. All candidate submissions have been safely stored for official judging and leaderboard compilation.
           </p>
         </div>
 

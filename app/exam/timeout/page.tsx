@@ -59,10 +59,10 @@ export default function ExamTimeoutPage() {
         <div className="p-6 rounded-xl bg-[#0c0e15] border border-amber-500/40 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans space-y-3">
           <div className="flex items-center justify-center gap-2 text-amber-400 font-cinzel font-bold">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>Latest Code Draft Saved Successfully</span>
+            <span>Latest Answers Saved Successfully</span>
           </div>
           <p className="text-slate-300">
-            The official examination duration has concluded. Your terminal has been closed to further modifications, and your latest debounced autosaved solution has been sealed and submitted to the evaluation server.
+            The official examination duration has concluded. Your exam session has been closed to further modifications, and your answers have been sealed and recorded securely for the organisers.
           </p>
         </div>
 

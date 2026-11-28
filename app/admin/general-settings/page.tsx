@@ -15,11 +15,11 @@ import { GeneralSettings, RuleSectionItem } from "@/types";
 import { DEFAULT_RULE_SECTIONS } from "@/lib/db-store";
 
 const defaultGeneralSettings: GeneralSettings = {
-  eventName: "NATIONAL LEVEL DEBUGGING 2k26",
+  eventName: "NATIONAL LEVEL QUIZ 2k26",
   institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
   departmentName: "Department of Computer Applications (MCA)",
   location: "Sivakasi - 626124, Tamil Nadu, India",
-  contactEmail: "mca.debugging@anjac.ac.in",
+  contactEmail: "mca.quiz@anjac.ac.in",
   contactPhone: "+91 98421 55678",
   convenorName: "Dr. P. Murugesan, Head & Associate Professor",
   footerText: "© 2026 Department of Computer Applications, ANJAC. All rights reserved.",

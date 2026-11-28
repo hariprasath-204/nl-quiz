@@ -54,10 +54,10 @@ export default function ExamCompletedPage() {
     }
   }, []);
 
-  const heading = completionData?.participantHeading || "TASK COMPLETED SUCCESSFULLY!";
+  const heading = completionData?.participantHeading || "EXAM SUBMITTED SUCCESSFULLY!";
   const message =
     completionData?.participantMessage ||
-    "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded securely in the NATIONAL LEVEL DEBUGGING 2k26 archives. Thank you for your participation.";
+    "Congratulations! Your exam has been submitted. Results will be announced by the organisers. Thank you for your participation.";
   const statusBadge = completionData?.statusBadge || "success";
 
   return (

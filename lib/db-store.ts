@@ -85,8 +85,8 @@ function cleanForFirestore<T>(data: T): any {
 // Default Master Configuration
 const defaultMasterConfig: MasterEventConfig = {
   event: {
-    name: "NATIONAL LEVEL DEBUGGING 2k26",
-    description: "National Level Collegiate Coding Championship",
+    name: "NATIONAL LEVEL QUIZ 2k26",
+    description: "National Level Collegiate Quiz Championship",
     date: "2026-12-10",
     registrationOpenAt: "2026-11-01T09:00:00",
     registrationCloseAt: "2026-12-09T18:00:00",
@@ -119,8 +119,8 @@ const defaultMasterConfig: MasterEventConfig = {
     provider: "Official Biometric Neural Embedding Service",
   },
   examination: {
-    title: "NATIONAL LEVEL DEBUGGING 2k26 Grand Finals",
-    description: "Algorithmic Problem Solving & Optimization Network",
+    title: "NATIONAL LEVEL QUIZ 2k26 Grand Finals",
+    description: "Collegiate Quiz Competition Arena",
     durationMinutes: 0,
     allowCodeEditingAfterSubmit: false,
     allowMultipleCustomRun: true,
@@ -196,7 +196,7 @@ const defaultMasterConfig: MasterEventConfig = {
     leaderboard: true,
     participantNotifications: true,
     maintenanceMode: false,
-    maintenanceMessage: "The NATIONAL LEVEL DEBUGGING 2k26 Portal is undergoing scheduled server updates. Please stand by.",
+    maintenanceMessage: "The NATIONAL LEVEL QUIZ 2k26 Portal is undergoing scheduled server updates. Please stand by.",
   },
   announcements: [],
   security: {
@@ -207,22 +207,22 @@ const defaultMasterConfig: MasterEventConfig = {
     adminSessionTimeoutMinutes: 120,
   },
   general: {
-    eventName: "NATIONAL LEVEL DEBUGGING 2k26",
+    eventName: "NATIONAL LEVEL QUIZ 2k26",
     institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
     departmentName: "Department of Computer Applications (MCA)",
     location: "Sivakasi - 626124, Tamil Nadu, India",
-    contactEmail: "mca.debugging@anjac.ac.in",
+    contactEmail: "mca.quiz@anjac.ac.in",
     contactPhone: "+91 98421 55678",
     convenorName: "Dr. P. Murugesan, Head & Associate Professor",
     footerText: "© 2026 Department of Computer Applications, ANJAC. All rights reserved.",
     timezone: "Asia/Kolkata (IST)",
 
     // Hero Section Defaults
-    heroBadge: "✦ NATIONAL LEVEL DEBUGGING ✦",
+    heroBadge: "✦ NATIONAL LEVEL QUIZ ✦",
     eventDateString: "DECEMBER 10, 2026",
     countdownTargetIso: "2026-12-10T09:30:00+05:30",
     heroDescription:
-      "Welcome to the official NATIONAL LEVEL DEBUGGING 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
+      "Welcome to the official NATIONAL LEVEL QUIZ 2k26 examination arena. Registered teams compete under synchronized countdowns and strict integrity decrees.",
     countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
     // Quick Stats Defaults
@@ -605,7 +605,7 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
 
   if (appStore.config.general) {
     if (appStore.config.general.eventName) {
-      appStore.config.general.eventName = normalizeNl(appStore.config.general.eventName) || "NATIONAL LEVEL DEBUGGING 2k26";
+      appStore.config.general.eventName = normalizeNl(appStore.config.general.eventName) || "NATIONAL LEVEL QUIZ 2k26";
     }
     if (appStore.config.general.heroDescription) {
       appStore.config.general.heroDescription = normalizeNl(appStore.config.general.heroDescription);
@@ -615,10 +615,10 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
     }
   }
   if (appStore.config.event?.name) {
-    appStore.config.event.name = normalizeNl(appStore.config.event.name) || "NATIONAL LEVEL DEBUGGING 2k26";
+    appStore.config.event.name = normalizeNl(appStore.config.event.name) || "NATIONAL LEVEL QUIZ 2k26";
   }
   if (appStore.config.examination?.title) {
-    appStore.config.examination.title = normalizeNl(appStore.config.examination.title) || "NATIONAL LEVEL DEBUGGING 2k26 Grand Finals";
+    appStore.config.examination.title = normalizeNl(appStore.config.examination.title) || "NATIONAL LEVEL QUIZ 2k26 Grand Finals";
   }
 
   if (!Array.isArray(appStore.config.announcements)) {
