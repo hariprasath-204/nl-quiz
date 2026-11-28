@@ -19,6 +19,7 @@ import {
   getDocs,
   query,
   where,
+  onSnapshot,
 } from "firebase/firestore";
 
 export const DEFAULT_ROUNDS: QuizRound[] = [
@@ -273,6 +274,53 @@ export async function fetchResultsFromDB(): Promise<QuizResult[]> {
   }
 
   return getResults();
+}
+
+// Real-Time Firebase Firestore Leaderboard Subscription
+export function subscribeRealtimeResults(
+  callback: (results: QuizResult[]) => void
+): () => void {
+  if (typeof window === "undefined" || !db) {
+    return () => {};
+  }
+
+  try {
+    const unsub = onSnapshot(
+      collection(db, "quiz_results"),
+      (snap) => {
+        const results: QuizResult[] = [];
+        snap.forEach((d) => {
+          const item = d.data() as QuizResult;
+          if (item && item.userId && !results.some((r) => r.userId === item.userId)) {
+            results.push(item);
+          }
+        });
+
+        // Sort by total score DESC, then early timestamp ASC
+        results.sort((a, b) => {
+          if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+          return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
+        });
+
+        // Cache locally for offline resilience
+        const store = getLocalStore();
+        store.results = results;
+        try {
+          localStorage.setItem(quizConfig.storageKey, JSON.stringify(store));
+        } catch (_) {}
+
+        callback(results);
+      },
+      (err) => {
+        console.warn("Realtime leaderboard listener notice:", err);
+      }
+    );
+
+    return unsub;
+  } catch (err) {
+    console.warn("subscribeRealtimeResults failed:", err);
+    return () => {};
+  }
 }
 
 export async function addResult(result: QuizResult): Promise<void> {

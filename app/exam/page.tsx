@@ -17,6 +17,8 @@ import {
   QuizUser,
   MatchPair,
 } from "@/lib/quiz-types";
+import { db } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useFullscreenGate } from "@/hooks/useFullscreenGate";
 import {
   Clock,
@@ -152,6 +154,51 @@ export default function ExamPage() {
       }
     });
   }, [router]);
+
+  // ==================== EVENT LIFECYCLE MONITOR ====================
+  // If admin stops the event (END EVENT), immediately redirect candidate to /exam/ended
+  useEffect(() => {
+    let isCancelled = false;
+
+    // 1. Direct real-time Firebase listener
+    let unsubFirestore: (() => void) | null = null;
+    if (db) {
+      try {
+        unsubFirestore = onSnapshot(doc(db, "config", "master"), (snap) => {
+          if (isCancelled) return;
+          const data = snap.data();
+          if (data?.event?.status === "ended") {
+            releaseAll();
+            router.push("/exam/ended");
+          }
+        });
+      } catch (_) {}
+    }
+
+    // 2. Active polling fallback every 3 seconds
+    const checkStatus = async () => {
+      if (isCancelled) return;
+      try {
+        const res = await fetch("/api/exam/status", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.isEnded || data.eventStatus === "ended") {
+            releaseAll();
+            router.push("/exam/ended");
+          }
+        }
+      } catch (_) {}
+    };
+
+    checkStatus();
+    const interval = setInterval(checkStatus, 3000);
+
+    return () => {
+      isCancelled = true;
+      if (unsubFirestore) unsubFirestore();
+      clearInterval(interval);
+    };
+  }, [router, releaseAll]);
 
   // Setup questions when entering a round
   const currentQ = roundQuestions[currentQuestionIndex];

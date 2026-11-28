@@ -13,7 +13,12 @@ import {
   Award,
 } from "lucide-react";
 import { quizConfig } from "@/config/quiz-config";
-import { getResults, clearResults, fetchResultsFromDB } from "@/lib/quiz-store";
+import {
+  getResults,
+  clearResults,
+  fetchResultsFromDB,
+  subscribeRealtimeResults,
+} from "@/lib/quiz-store";
 import { QuizResult } from "@/lib/quiz-types";
 
 export default function AdminLeaderboardPage() {
@@ -55,14 +60,15 @@ export default function AdminLeaderboardPage() {
   useEffect(() => {
     loadData();
 
-    // Auto-refresh every 12 seconds during competition for live 200+ candidates
-    const interval = setInterval(() => {
-      fetchResultsFromDB().then((live) => {
-        if (Array.isArray(live)) setResults(live);
-      }).catch(() => {});
-    }, 12000);
+    // Attach true real-time Firestore listener (Instantly updates as candidates submit)
+    const unsubscribe = subscribeRealtimeResults((realtimeList) => {
+      setResults(realtimeList);
+      setIsLoading(false);
+    });
 
-    return () => clearInterval(interval);
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const handleDownloadCSV = () => {
@@ -138,11 +144,10 @@ export default function AdminLeaderboardPage() {
       {/* Toast */}
       {toastMessage && (
         <div
-          className={`fixed bottom-6 right-6 z-50 p-4 rounded-xl border flex items-center gap-3 text-xs sm:text-sm font-sans shadow-2xl animate-slideUp ${
-            toastMessage.type === "success"
-              ? "bg-emerald-950/90 border-emerald-500 text-emerald-200"
-              : "bg-rose-950/90 border-rose-500 text-rose-200"
-          }`}
+          className={`fixed bottom-6 right-6 z-50 p-4 rounded-xl border flex items-center gap-3 text-xs sm:text-sm font-sans shadow-2xl animate-slideUp ${toastMessage.type === "success"
+            ? "bg-emerald-950/90 border-emerald-500 text-emerald-200"
+            : "bg-rose-950/90 border-rose-500 text-rose-200"
+            }`}
         >
           {toastMessage.type === "success" ? (
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -160,6 +165,10 @@ export default function AdminLeaderboardPage() {
             <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30">
               Evaluation
             </span>
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-mono font-bold tracking-wider uppercase">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+              <span>Real-Time Stream Active</span>
+            </div>
             <span className="text-xs text-slate-400 font-cinzel">
               {quizConfig.eventName}
             </span>

@@ -146,7 +146,7 @@ export default function EventManagementPage() {
 
   const handleResetEvent = async () => {
     const ok = await modalConfirm(
-      "Are you sure you want to RESET the competition to WAITING state?\n\n• The following event data will be cleanly wiped:\n  - 12. Submission Management (all submissions & drafts)\n  - 13. Evaluation Management (all evaluations & scores)\n  - 14. Leaderboard Management (solve times & standings)\n  - 15. Test Case & Code Results (execution histories)\n  - 16. Copy-Paste Logs (integrity incidents)\n  - 17. Tab Switching Monitor (proctoring incidents)\n  - 18. Session & Device Locks (clears device locks so teams can re-login)\n\n• STRICTLY PRESERVED:\n  - All registered teams & member profiles\n  - All questions & test cases\n  - All competition rounds\n  - Event settings & identity",
+      "Are you sure you want to RESET the competition to WAITING state?\n\n• The following event data will be cleanly wiped:\n  - Leaderboard standings & candidate quiz results\n  - Active candidate sessions & device locks (so candidates can re-login)\n  - Proctoring logs\n\n• STRICTLY PRESERVED:\n  - All registered teams & member profiles\n  - All quiz questions & answer choices\n  - All competition rounds\n  - Event settings & identity",
       "Reset Event Confirmation",
       "warning"
     );

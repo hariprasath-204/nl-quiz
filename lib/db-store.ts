@@ -1708,6 +1708,17 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
+  // 7. Clear all Quiz Results (Leaderboard standings & scores)
+  if (db) {
+    try {
+      const qzSnap = await getDocs(collection(db, "quiz_results"));
+      const qzDeletes = qzSnap.docs.map((d) => deleteDoc(doc(db, "quiz_results", d.id)));
+      await Promise.all(qzDeletes);
+    } catch (e) {
+      console.error("Failed to clear quiz_results in Firestore on reset:", e);
+    }
+  }
+
   // Record audit log
   recordAuditLog({
     adminId: "super-admin",
