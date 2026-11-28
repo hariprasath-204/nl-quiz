@@ -36,82 +36,43 @@ import { computeLineDiff, calculateErrorClearCount } from "./utils";
 export const DEFAULT_RULE_SECTIONS: RuleSectionItem[] = [
   {
     id: 1,
-    title: "Programming Languages & Compiler",
+    title: "Competition Rounds & Format",
     points: [
-      "Permitted languages for this event are Java (OpenJDK 25) and C++ (GCC 15).",
-      "Candidates must choose their preferred language from the editor language switch.",
+      "The championship consists of 4 distinct rounds: Classic MCQ, Letter Hunt, Picture Link, and Match the Order.",
+      "Questions are delivered one by one in sequence. Rounds without configured questions are skipped automatically.",
     ],
   },
   {
     id: 2,
-    title: "Bug Fixing Mission",
+    title: "Question Timer & Auto-Save",
     points: [
-      "Each problem presents pre-loaded buggy source code containing syntax, logical, or boundary errors.",
-      "The candidate's primary objective is to locate, debug, and fix the specific errors so the program produces correct outputs for all valid inputs.",
+      "Every question is governed by an active countdown timer configured in Timer & Duration Settings.",
+      "There is ONLY a 'Save answer' button. When the countdown ends, whatever is selected or typed is automatically saved and the next question loads immediately.",
     ],
   },
   {
     id: 3,
-    title: "Input / Output Standards",
+    title: "Strict Single-Direction Progression",
     points: [
-      "All solutions must read input strictly from Standard Input (STDIN) and print output strictly to Standard Output (STDOUT).",
-      "Do not print extraneous debugging prompts such as 'Enter a number:' or decorative text unless explicitly specified.",
+      "There are NO back buttons, NO skip buttons, and NO hints available.",
+      "A candidate team cannot leave or bypass a question without either saving the answer or running out of time.",
     ],
   },
   {
     id: 4,
-    title: "Minimal & Targeted Code Edits",
+    title: "Automatic Round Launch & Full-Screen Proctoring",
     points: [
-      "Candidates should keep fixes precise and targeted to the buggy sections.",
-      "Avoid deleting the entire template or introducing excessive unnecessary code.",
+      "Upon entering the examination arena, full-screen mode is immediately locked.",
+      "Each round features an automatic countdown launch to prevent premature access.",
+      "Switching tabs, exiting full-screen, or clicking outside will trigger proctoring integrity locks.",
     ],
   },
   {
     id: 5,
-    title: "Run Code & Testing",
+    title: "Single Attempt & Silent Scoring",
     points: [
-      "Use the 'RUN CODE' button to compile and execute your code against the provided sample test case or custom input in the console.",
-      "Review compiler diagnostics, standard error, and output before making your final submission.",
-    ],
-  },
-  {
-    id: 6,
-    title: "Saving Code",
-    points: [
-      "Candidates must manually click the 'SAVE CODE' button to save their progress to the server.",
-      "The platform will only auto-save and record your code upon Final Submission or when the Question Timer expires.",
-    ],
-  },
-  {
-    id: 7,
-    title: "Question Timer & Auto-Submission",
-    points: [
-      "Each mission is governed by a synchronized countdown timer.",
-      "When the question timer reaches 00:00, the platform automatically saves your latest typed code and submits it for evaluation before advancing to the next problem.",
-    ],
-  },
-  {
-    id: 8,
-    title: "Final Submission",
-    points: [
-      "Once all bugs in the current mission are resolved and sample tests succeed, click 'SUBMIT SOLUTION' to record your final answer.",
-      "Solutions will be evaluated against hidden test cases.",
-    ],
-  },
-  {
-    id: 9,
-    title: "Fullscreen & Workspace Discipline",
-    points: [
-      "The competition workspace must remain in fullscreen mode throughout the contest.",
-      "Do not switch tabs, minimize the browser window, or open external desktop applications during the examination.",
-    ],
-  },
-  {
-    id: 10,
-    title: "One Workstation Per Team",
-    points: [
-      "Each team is authorized to work strictly from a single laptop/workstation.",
-      "Concurrent logins from multiple devices under the same team credentials are strictly blocked by the platform.",
+      "Each registered team is permitted only ONE examination attempt.",
+      "All scoring is calculated silently in the background and stored for organizers. No marks, answers, or running scores are shown on the candidate screen.",
     ],
   },
 ];

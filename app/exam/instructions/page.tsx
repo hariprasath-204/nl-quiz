@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { siteConfig } from "@/config/site";
+import { siteConfig, quizConfig } from "@/config/site";
 import {
   Users,
   Layers,
@@ -17,6 +17,10 @@ import {
   CheckSquare,
   Square,
   Sparkles,
+  Maximize2,
+  Clock,
+  HelpCircle,
+  Loader2,
 } from "lucide-react";
 
 interface RuleSection {
@@ -26,109 +30,16 @@ interface RuleSection {
   points: string[];
 }
 
-const OFFICIAL_CONTEST_RULES: RuleSection[] = [
-  {
-    id: 1,
-    title: "Programming Languages & Compiler",
-    icon: Code2,
-    points: [
-      "Permitted languages for this event are Java (OpenJDK 25) and C++ (GCC 15).",
-      "Candidates must choose their preferred language from the editor language switch.",
-    ],
-  },
-  {
-    id: 2,
-    title: "Bug Fixing Mission",
-    icon: Terminal,
-    points: [
-      "Each problem presents pre-loaded buggy source code containing syntax, logical, or boundary errors.",
-      "The candidate's primary objective is to locate, debug, and fix the specific errors so the program produces correct outputs for all valid inputs.",
-    ],
-  },
-  {
-    id: 3,
-    title: "Input / Output Standards",
-    icon: Layers,
-    points: [
-      "All solutions must read input strictly from Standard Input (STDIN) and print output strictly to Standard Output (STDOUT).",
-      "Do not print extraneous debugging prompts such as 'Enter a number:' or decorative text unless explicitly specified.",
-    ],
-  },
-  {
-    id: 4,
-    title: "Minimal & Targeted Code Edits",
-    icon: Sparkles,
-    points: [
-      "Candidates should keep fixes precise and targeted to the buggy sections.",
-      "Avoid deleting the entire template or introducing excessive unnecessary code.",
-    ],
-  },
-  {
-    id: 5,
-    title: "Run Code & Testing",
-    icon: Terminal,
-    points: [
-      "Use the 'RUN CODE' button to compile and execute your code against the provided sample test case or custom input in the console.",
-      "Review compiler diagnostics, standard error, and output before making your final submission.",
-    ],
-  },
-  {
-    id: 6,
-    title: "Saving Code",
-    icon: FileCheck2,
-    points: [
-      "Candidates must manually click the 'SAVE CODE' button to save their progress to the server.",
-      "The platform will only auto-save and record your code upon Final Submission or when the Question Timer expires.",
-    ],
-  },
-  {
-    id: 7,
-    title: "Question Timer & Auto-Submission",
-    icon: ShieldAlert,
-    points: [
-      "Each mission is governed by a synchronized countdown timer.",
-      "When the question timer reaches 00:00, the platform automatically saves your latest typed code and submits it for evaluation before advancing to the next problem.",
-    ],
-  },
-  {
-    id: 8,
-    title: "Final Submission",
-    icon: Trophy,
-    points: [
-      "Once all bugs in the current mission are resolved and sample tests succeed, click 'SUBMIT SOLUTION' to record your final answer.",
-      "Solutions will be evaluated against hidden test cases.",
-    ],
-  },
-  {
-    id: 9,
-    title: "Fullscreen & Workspace Discipline",
-    icon: ShieldAlert,
-    points: [
-      "The competition workspace must remain in fullscreen mode throughout the contest.",
-      "Do not switch tabs, minimize the browser window, or open external desktop applications during the examination.",
-    ],
-  },
-  {
-    id: 10,
-    title: "One Workstation Per Team",
-    icon: Users,
-    points: [
-      "Each team is authorized to work strictly from a single laptop/workstation.",
-      "Concurrent logins from multiple devices under the same team credentials are strictly blocked by the platform.",
-    ],
-  },
-];
-
 const RULE_ICONS: Record<number, React.ComponentType<{ className?: string }>> = {
-  1: Code2,
-  2: Terminal,
-  3: Layers,
-  4: Sparkles,
-  5: Terminal,
+  1: Layers,
+  2: Clock,
+  3: HelpCircle,
+  4: Maximize2,
+  5: ShieldAlert,
   6: FileCheck2,
-  7: ShieldAlert,
+  7: Sparkles,
   8: Trophy,
-  9: ShieldAlert,
+  9: Terminal,
   10: Users,
 };
 
@@ -140,8 +51,9 @@ export default function InstructionsPage() {
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
   const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
   const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
-  const [eventName, setEventName] = useState("NATIONAL LEVEL DEBUGGING 2k26");
+  const [eventName, setEventName] = useState(quizConfig.eventName);
   const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
+  const [isLoadingRules, setIsLoadingRules] = useState<boolean>(true);
 
   useEffect(() => {
     const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
@@ -165,7 +77,7 @@ export default function InstructionsPage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 2. Fetch decree configuration from Firebase Firestore
     fetch("/api/config")
@@ -176,16 +88,11 @@ export default function InstructionsPage() {
           if (g.rulesBadge) setRulesBadge(g.rulesBadge);
           if (g.rulesTitle) setRulesTitle(g.rulesTitle);
           if (g.eventName) {
-            setEventName(
-              g.eventName.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
-            );
-          }
-          if (Array.isArray(g.rulesSections) && g.rulesSections.length > 0) {
-            setRuleSections(g.rulesSections);
+            setEventName(g.eventName);
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 3. Fetch contest rules directly from Firebase Firestore rules collection
     fetch("/api/exam/rules")
@@ -195,11 +102,37 @@ export default function InstructionsPage() {
           setRuleSections(data.rules);
         }
       })
-      .catch(() => {});
+      .catch((err) => console.error("Failed to load rules from Firebase:", err))
+      .finally(() => setIsLoadingRules(false));
   }, [router]);
 
   const handleProceed = async () => {
     setIsNavigating(true);
+
+    // Enter Fullscreen directly on user gesture click when finishing rules page
+    try {
+      if (typeof document !== "undefined") {
+        const docEl = document.documentElement as any;
+        const requestFs =
+          docEl.requestFullscreen ||
+          docEl.webkitRequestFullscreen ||
+          docEl.mozRequestFullScreen ||
+          docEl.msRequestFullscreen;
+
+        if (requestFs && !document.fullscreenElement) {
+          await requestFs.call(docEl);
+        }
+
+        // Chromium keyboard lock
+        const nav = navigator as any;
+        if (nav.keyboard && typeof nav.keyboard.lock === "function") {
+          await nav.keyboard.lock().catch(() => { });
+        }
+      }
+    } catch (fsErr) {
+      console.warn("Fullscreen entry on rules proceed:", fsErr);
+    }
+
     try {
       const res = await fetch("/api/exam/status");
       const data = await res.json();
@@ -218,7 +151,7 @@ export default function InstructionsPage() {
           return;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     router.push("/exam");
   };
 
@@ -260,45 +193,58 @@ export default function InstructionsPage() {
         </p>
       </div>
 
-      {/* Contest Rules Sections (Dynamically fetched from Firebase Firestore) */}
+      {/* Contest Rules Sections (Dynamically loaded directly from Firebase Firestore) */}
       <div className="space-y-6">
-        {(ruleSections.length > 0 ? ruleSections : OFFICIAL_CONTEST_RULES).map((section) => {
-          const Icon = section.icon || RULE_ICONS[section.id] || Sparkles;
-          return (
-            <div
-              key={section.id}
-              className="p-6 ww-card space-y-4 border border-[#c5a059]/30 hover:border-[#ffd700]/70 transition-all shadow-lg"
-            >
-              {/* Section Header */}
-              <div className="flex items-center gap-3 pb-3 border-b border-[#c5a059]/25">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#c5a059]/30 to-[#ffd700]/10 border border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,215,0,0.25)]">
-                  <Icon className="w-4 h-4 text-[#ffd700]" />
+        {isLoadingRules ? (
+          <div className="p-12 text-center space-y-3 bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl">
+            <Loader2 className="w-8 h-8 animate-spin text-[#ffd700] mx-auto" />
+            <p className="font-cinzel text-sm text-amber-200">
+              Retrieving Official Decrees from Firebase...
+            </p>
+          </div>
+        ) : ruleSections.length === 0 ? (
+          <div className="p-8 text-center bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl text-slate-400 text-sm font-sans">
+            No active decrees configured in Firebase. Please proceed according to championship guidelines.
+          </div>
+        ) : (
+          ruleSections.map((section) => {
+            const Icon = section.icon || RULE_ICONS[section.id] || Sparkles;
+            return (
+              <div
+                key={section.id}
+                className="p-6 ww-card space-y-4 border border-[#c5a059]/30 hover:border-[#ffd700]/70 transition-all shadow-lg"
+              >
+                {/* Section Header */}
+                <div className="flex items-center gap-3 pb-3 border-b border-[#c5a059]/25">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#c5a059]/30 to-[#ffd700]/10 border border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,215,0,0.25)]">
+                    <Icon className="w-4 h-4 text-[#ffd700]" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-cinzel font-bold text-[#ffd700] text-sm tracking-wider">
+                      {section.id}.
+                    </span>
+                    <h3 className="font-cinzel text-base sm:text-lg font-bold text-white tracking-wide">
+                      {section.title}
+                    </h3>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-cinzel font-bold text-[#ffd700] text-sm tracking-wider">
-                    {section.id}.
-                  </span>
-                  <h3 className="font-cinzel text-base sm:text-lg font-bold text-white tracking-wide">
-                    {section.title}
-                  </h3>
-                </div>
-              </div>
 
-              {/* Points */}
-              <ul className="space-y-2.5 pl-1 sm:pl-2">
-                {section.points.map((point, pIdx) => (
-                  <li
-                    key={pIdx}
-                    className="flex items-start gap-3 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans"
-                  >
-                    <span className="text-[#ffd700] mt-1 shrink-0 text-xs">✦</span>
-                    <span className="flex-1 font-medium">{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+                {/* Points */}
+                <ul className="space-y-2.5 pl-1 sm:pl-2">
+                  {section.points.map((point, pIdx) => (
+                    <li
+                      key={pIdx}
+                      className="flex items-start gap-3 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans"
+                    >
+                      <span className="text-[#ffd700] mt-1 shrink-0 text-xs">✦</span>
+                      <span className="flex-1 font-medium">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Acknowledgment Agreement */}
@@ -330,16 +276,15 @@ export default function InstructionsPage() {
             type="button"
             disabled={!acknowledged || isNavigating || !isExamGateOpen}
             onClick={handleProceed}
-            className={`btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
-              !isExamGateOpen ? "!bg-rose-950/60 !border-rose-500/50 !text-rose-300" : ""
-            }`}
+            className={`btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${!isExamGateOpen ? "!bg-rose-950/60 !border-rose-500/50 !text-rose-300" : ""
+              }`}
           >
             <span>
               {!isExamGateOpen
                 ? "EXAMINATION ARENA LOCKED"
                 : isNavigating
-                ? "VERIFYING HALL STATE..."
-                : "ENTER EXAMINATION HALL"}
+                  ? "VERIFYING HALL STATE..."
+                  : "ENTER EXAMINATION HALL"}
             </span>
             <ArrowRight className="w-4 h-4 ml-1" />
           </button>

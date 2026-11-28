@@ -1,661 +1,289 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import {
   Trophy,
-  Medal,
-  CheckCircle2,
-  Clock,
   Download,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
   RefreshCw,
-  Code2,
-  Award,
-  ChevronDown,
-  ChevronUp,
-  Bug,
-  Cpu,
-  Layers,
-  ArrowUpDown,
   Search,
+  FileSpreadsheet,
+  Award,
 } from "lucide-react";
-import { LeaderboardEntry } from "@/types";
+import { quizConfig } from "@/config/quiz-config";
+import { getResults, clearResults } from "@/lib/quiz-store";
+import { QuizResult } from "@/lib/quiz-types";
 
 export default function AdminLeaderboardPage() {
-  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [results, setResults] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [expandedTimings, setExpandedTimings] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [confirmClearModal, setConfirmClearModal] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const fetchLeaderboard = async () => {
+  const showToast = (type: "success" | "error", text: string) => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const loadData = () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/submissions");
-      const json = await res.json();
-      if (json.success) {
-        setLeaderboard(json.leaderboard || []);
-      }
-    } catch (e) {
-      console.error(e);
+      const data = getResults();
+      setResults(data);
+    } catch (err: any) {
+      showToast("error", "Failed to load leaderboard results.");
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLeaderboard();
+    loadData();
   }, []);
 
-  const toggleExpand = (teamId: string) => {
-    setExpandedTimings((prev) => ({
-      ...prev,
-      [teamId]: !prev[teamId],
-    }));
-  };
-
-  const exportCSV = () => {
-    if (leaderboard.length === 0) return;
+  const handleDownloadCSV = () => {
+    if (results.length === 0) {
+      showToast("error", "No candidate results to download.");
+      return;
+    }
 
     const headers = [
       "Rank",
-      "Team ID",
+      "User / Team ID",
       "Team Name",
-      "College Name",
-      "Questions Completed (1st Priority)",
-      "Total Questions",
-      "Test Cases Passed (2nd Priority)",
-      "Total Test Cases",
-      "Errors Cleared (3rd Priority)",
-      "Total Errors",
-      "Total Finish Time (4th Priority)",
-      "Lines Changed / Added (5th Priority)",
-      "Total Executions (6th Priority)",
-      "Question Solve Times",
-      "Tab Switches",
-      "Copy Pastes",
-      "Lines of Code (LOC)",
-      "Language",
+      "College",
+      "Round 1",
+      "Round 2",
+      "Round 3",
+      "Round 4",
+      "Total Score",
+      "Submitted Time",
     ];
 
-    const rows = leaderboard.map((entry) => {
-      const qTimingsStr = (entry.questionTimings || [])
-        .map((qt, idx) => `Q${idx + 1}: ${qt.timeTakenFormatted} (${qt.executionCount || 0} runs)`)
-        .join("; ");
+    const rows = results.map((r, idx) => {
+      const r1 = r.perRoundScores?.["round-1"] ?? 0;
+      const r2 = r.perRoundScores?.["round-2"] ?? 0;
+      const r3 = r.perRoundScores?.["round-3"] ?? 0;
+      const r4 = r.perRoundScores?.["round-4"] ?? 0;
+      const timeStr = new Date(r.submittedAt).toLocaleString();
 
       return [
-        entry.rank,
-        `"${entry.teamId}"`,
-        `"${entry.teamName.replace(/"/g, '""')}"`,
-        `"${entry.collegeName.replace(/"/g, '""')}"`,
-        entry.questionsCompleted || 0,
-        entry.totalQuestions || 9,
-        entry.testCasesPassed,
-        entry.totalTestCases,
-        entry.errorsCleared !== undefined ? entry.errorsCleared : 0,
-        entry.totalErrors || 18,
-        `"${entry.totalFinishTimeFormatted || entry.timeTakenFormatted}"`,
-        entry.linesChanged !== undefined ? entry.linesChanged : 0,
-        entry.totalExecutions || 0,
-        `"${qTimingsStr}"`,
-        entry.tabSwitchCount,
-        entry.copyPasteCount,
-        entry.linesOfCode,
-        entry.language,
+        idx + 1,
+        `"${r.userId}"`,
+        `"${r.team}"`,
+        `"${r.college || ""}"`,
+        r1,
+        r2,
+        r3,
+        r4,
+        r.totalScore,
+        `"${timeStr}"`,
       ].join(",");
     });
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `national_debugging_2k26_leaderboard_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const csvContent = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `quiz_leaderboard_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("success", "Leaderboard CSV exported successfully.");
   };
 
-  const getRankBadge = (rank: number) => {
-    if (rank === 1) {
-      return (
-        <span className="w-8 h-8 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-cinzel font-extrabold flex items-center justify-center text-xs shadow-lg shadow-amber-400/40 border border-amber-300">
-          🥇 1
-        </span>
-      );
-    }
-    if (rank === 2) {
-      return (
-        <span className="w-8 h-8 rounded-full bg-gradient-to-r from-slate-200 via-slate-300 to-slate-400 text-slate-950 font-cinzel font-extrabold flex items-center justify-center text-xs shadow-lg border border-slate-100">
-          🥈 2
-        </span>
-      );
-    }
-    if (rank === 3) {
-      return (
-        <span className="w-8 h-8 rounded-full bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 text-amber-100 font-cinzel font-extrabold flex items-center justify-center text-xs shadow-lg border border-amber-600">
-          🥉 3
-        </span>
-      );
-    }
+  const handleClearResults = async () => {
+    await clearResults();
+    setResults([]);
+    setConfirmClearModal(false);
+    showToast("success", "All exam results cleared.");
+  };
+
+  const filteredResults = results.filter((r) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
     return (
-      <span className="w-7 h-7 rounded-full bg-[#131722] text-[#ffd700] font-mono font-bold flex items-center justify-center text-xs border border-[#c5a059]/40">
-        {rank}
-      </span>
+      r.team.toLowerCase().includes(q) ||
+      r.userId.toLowerCase().includes(q) ||
+      (r.college && r.college.toLowerCase().includes(q))
     );
-  };
-
-  const filteredLeaderboard = leaderboard.filter(
-    (e) =>
-      e.teamName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.teamId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.collegeName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const top1 = leaderboard[0];
-  const top2 = leaderboard[1];
-  const top3 = leaderboard[2];
+  });
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto text-slate-200 pb-12">
-      {/* Top Banner & Actions */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="ww-category-badge flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
-            <span>STAFF-ONLY CONFIDENTIAL CHAMPIONSHIP STANDINGS</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-cinzel font-bold text-[#ffd700]">
-            Official Debugging Tournament Leaderboard
-          </h1>
-          <p className="text-xs text-slate-400 font-sans mt-1">
-            Strict Priority Hierarchy: <strong className="text-amber-300">1. Missions Completed</strong> &bull; <strong className="text-amber-300">2. Test Cases Passed</strong> &bull; <strong className="text-emerald-400">3. Errors Cleared</strong> &bull; <strong className="text-amber-300">4. Time Taken</strong> &bull; <strong className="text-cyan-300">5. Fewer Lines Added (Δ)</strong> &bull; <strong className="text-indigo-300">6. Fewer Executions</strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={exportCSV}
-            disabled={leaderboard.length === 0}
-            className="btn-ww-secondary !py-2 !px-3.5 text-xs flex items-center gap-1.5 disabled:opacity-50"
-            title="Download verified official rankings as CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-[#ffd700]" />
-            <span>EXPORT CSV</span>
-          </button>
-
-          <Link
-            href="/admin/submissions"
-            className="btn-ww-secondary !py-2 !px-3.5 text-xs flex items-center gap-1.5"
-          >
-            <Code2 className="w-3.5 h-3.5 text-[#ffd700]" />
-            <span>INSPECT SUBMISSIONS</span>
-          </Link>
-
-          <button
-            onClick={fetchLeaderboard}
-            className="btn-ww-primary !py-2 !px-3.5 text-xs flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-            <span>REFRESH RANKINGS</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ------------------------------------------------------------- */}
-      {/* PRIORITY HIERARCHY PILL BANNER */}
-      {/* ------------------------------------------------------------- */}
-      <div className="p-3.5 rounded-xl bg-navy-950/70 border border-[#c5a059]/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#ffd700]" />
-          <span className="font-cinzel font-bold text-[#ffd700]">Ranking Logic Sequence:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold">
-            1º Questions Solved
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 font-bold">
-            2º Tests Passed
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-extrabold shadow-sm shadow-emerald-500/20">
-            ★ 3º Errors Cleared
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2 py-0.5 rounded bg-yellow-500/15 border border-yellow-500/40 text-yellow-300 font-bold">
-            4º Time Taken (Low)
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">
-            5º Lines Changed (Low Δ)
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/40 text-purple-300 font-bold">
-            6º Executions Count (Low)
-          </span>
-        </div>
-      </div>
-
-      {/* ------------------------------------------------------------- */}
-      {/* TOP 3 WINNER PODIUM */}
-      {/* ------------------------------------------------------------- */}
-      {leaderboard.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          {/* Rank 1: Grand Champion */}
-          <div className="order-1 md:order-2 p-6 rounded-2xl bg-gradient-to-b from-[#241c08] via-[#14120a] to-[#0c0e15] border-2 border-[#ffd700] shadow-[0_10px_35px_rgba(255,215,0,0.35)] relative overflow-hidden transform md:-translate-y-2">
-            <div className="absolute -top-6 -right-6 w-24 h-24 bg-[#ffd700]/15 rounded-full blur-2xl pointer-events-none" />
-            <div className="flex items-center justify-between pb-3 border-b border-[#ffd700]/30">
-              <span className="px-3 py-1 rounded-full bg-[#ffd700]/20 border border-[#ffd700]/50 text-[#ffd700] font-cinzel text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
-                <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
-                GRAND CHAMPION (1ST)
-              </span>
-              <span className="text-xs font-mono font-bold text-[#ffd700] px-2 py-0.5 rounded bg-[#ffd700]/10 border border-[#ffd700]/30">
-                {top1.teamId}
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-1">
-              <h3 className="text-xl font-cinzel font-extrabold text-white truncate">
-                {top1.teamName}
-              </h3>
-              <p className="text-xs text-slate-300 font-sans truncate">{top1.collegeName}</p>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-[#ffd700]/20 text-xs font-mono">
-              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30 text-center">
-                <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
-                <span className="text-[#ffd700] font-bold text-sm">
-                  {top1.questionsCompleted || 0} / {top1.totalQuestions || 9}
-                </span>
-                <span className="text-[9px] text-amber-400 block font-bold">1st Priority</span>
-              </div>
-              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30 text-center">
-                <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
-                <span className="text-blue-300 font-bold text-sm">
-                  {top1.testCasesPassed} / {top1.totalTestCases}
-                </span>
-                <span className="text-[9px] text-blue-400 block font-bold">2nd Priority</span>
-              </div>
-              <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/40 text-center bg-emerald-950/20">
-                <span className="text-[10px] text-emerald-300 font-sans block font-bold">Errors</span>
-                <span className="text-emerald-400 font-extrabold text-sm">
-                  {top1.errorsCleared || 0} Bugs
-                </span>
-                <span className="text-[9px] text-emerald-400 block font-bold">3rd Priority</span>
-              </div>
-            </div>
-
-            <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#ffd700]/15">
-              <span>Time: <strong className="text-[#ffd700]">{top1.totalFinishTimeFormatted || top1.timeTakenFormatted}</strong></span>
-              <span>Lines: <strong className="text-cyan-300">{top1.linesChanged || 0} Δ</strong></span>
-              <span>Runs: <strong className="text-purple-300">{top1.totalExecutions || 0}</strong></span>
-            </div>
-          </div>
-
-          {/* Rank 2: 1st Runner Up */}
-          <div className="order-2 md:order-1 p-5 rounded-2xl bg-gradient-to-b from-[#181d26] via-[#10131a] to-[#0c0e15] border border-slate-400/50 shadow-xl relative overflow-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-500/30">
-              <span className="px-2.5 py-1 rounded-full bg-slate-300/15 border border-slate-400/40 text-slate-200 font-cinzel text-xs font-bold flex items-center gap-1.5">
-                <Medal className="w-3.5 h-3.5 text-slate-300" />
-                1ST RUNNER-UP (2ND)
-              </span>
-              <span className="text-xs font-mono font-bold text-slate-300 px-2 py-0.5 rounded bg-slate-400/10 border border-slate-400/30">
-                {top2 ? top2.teamId : "PENDING"}
-              </span>
-            </div>
-
-            {top2 ? (
-              <>
-                <div className="mt-4 space-y-1">
-                  <h3 className="text-lg font-cinzel font-bold text-white truncate">
-                    {top2.teamName}
-                  </h3>
-                  <p className="text-xs text-slate-400 font-sans truncate">{top2.collegeName}</p>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-slate-700/50 text-xs font-mono">
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800 text-center">
-                    <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
-                    <span className="text-slate-200 font-bold text-sm">
-                      {top2.questionsCompleted || 0} / {top2.totalQuestions || 9}
-                    </span>
-                  </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800 text-center">
-                    <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
-                    <span className="text-blue-300 font-bold text-sm">
-                      {top2.testCasesPassed} / {top2.totalTestCases}
-                    </span>
-                  </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/30 text-center">
-                    <span className="text-[10px] text-emerald-300 font-sans block">Errors</span>
-                    <span className="text-emerald-400 font-bold text-sm">
-                      {top2.errorsCleared || 0} Bugs
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-800">
-                  <span>Time: <strong className="text-slate-200">{top2.totalFinishTimeFormatted || top2.timeTakenFormatted}</strong></span>
-                  <span>Lines: <strong className="text-cyan-300">{top2.linesChanged || 0} Δ</strong></span>
-                  <span>Runs: <strong className="text-purple-300">{top2.totalExecutions || 0}</strong></span>
-                </div>
-              </>
-            ) : (
-              <p className="mt-8 text-center text-xs text-slate-500 font-cinzel">Awaiting runner-up</p>
-            )}
-          </div>
-
-          {/* Rank 3: 2nd Runner Up */}
-          <div className="order-3 p-5 rounded-2xl bg-gradient-to-b from-[#1e1510] via-[#120e0a] to-[#0c0e15] border border-amber-700/50 shadow-xl relative overflow-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-amber-800/30">
-              <span className="px-2.5 py-1 rounded-full bg-amber-700/20 border border-amber-600/40 text-amber-200 font-cinzel text-xs font-bold flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-amber-500" />
-                2ND RUNNER-UP (3RD)
-              </span>
-              <span className="text-xs font-mono font-bold text-amber-300 px-2 py-0.5 rounded bg-amber-700/10 border border-amber-700/30">
-                {top3 ? top3.teamId : "PENDING"}
-              </span>
-            </div>
-
-            {top3 ? (
-              <>
-                <div className="mt-4 space-y-1">
-                  <h3 className="text-lg font-cinzel font-bold text-white truncate">
-                    {top3.teamName}
-                  </h3>
-                  <p className="text-xs text-slate-400 font-sans truncate">{top3.collegeName}</p>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-amber-900/50 text-xs font-mono">
-                  <div className="p-2 rounded bg-[#0c0e15] border border-amber-950 text-center">
-                    <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
-                    <span className="text-amber-200 font-bold text-sm">
-                      {top3.questionsCompleted || 0} / {top3.totalQuestions || 9}
-                    </span>
-                  </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-amber-950 text-center">
-                    <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
-                    <span className="text-blue-300 font-bold text-sm">
-                      {top3.testCasesPassed} / {top3.totalTestCases}
-                    </span>
-                  </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/30 text-center">
-                    <span className="text-[10px] text-emerald-300 font-sans block">Errors</span>
-                    <span className="text-emerald-400 font-bold text-sm">
-                      {top3.errorsCleared || 0} Bugs
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-amber-900/30">
-                  <span>Time: <strong className="text-amber-200">{top3.totalFinishTimeFormatted || top3.timeTakenFormatted}</strong></span>
-                  <span>Lines: <strong className="text-cyan-300">{top3.linesChanged || 0} Δ</strong></span>
-                  <span>Runs: <strong className="text-purple-300">{top3.totalExecutions || 0}</strong></span>
-                </div>
-              </>
-            ) : (
-              <p className="mt-8 text-center text-xs text-slate-500 font-cinzel">Awaiting runner-up</p>
-            )}
-          </div>
+    <div className="space-y-6 max-w-6xl mx-auto font-sans select-none">
+      {/* Toast */}
+      {toastMessage && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 p-4 rounded-xl border flex items-center gap-3 text-xs sm:text-sm font-sans shadow-2xl animate-slideUp ${
+            toastMessage.type === "success"
+              ? "bg-emerald-950/90 border-emerald-500 text-emerald-200"
+              : "bg-rose-950/90 border-rose-500 text-rose-200"
+          }`}
+        >
+          {toastMessage.type === "success" ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+          )}
+          <span>{toastMessage.text}</span>
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* SEARCH AND FILTER BAR */}
-      {/* ------------------------------------------------------------- */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search squad, ID or college..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[#c5a059]"
-          />
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[#c5a059]/30">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30">
+              Evaluation
+            </span>
+            <span className="text-xs text-slate-400 font-cinzel">
+              {quizConfig.eventName}
+            </span>
+          </div>
+          <h1 className="text-2xl font-cinzel font-black text-[#ffd700] tracking-wide mt-1">
+            Leaderboard Management
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Real-time candidate rankings, total scores, and per-round score breakdown.
+          </p>
         </div>
-        <div className="text-xs text-slate-400 font-mono">
-          Showing <strong className="text-[#ffd700]">{filteredLeaderboard.length}</strong> of{" "}
-          {leaderboard.length} Participating Teams
+
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={loadData}
+            className="p-2.5 rounded-xl border border-[#c5a059]/30 bg-[#131722] text-[#ffd700] hover:border-[#ffd700] transition-all cursor-pointer"
+            title="Refresh Leaderboard"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+          </button>
+
+          <button
+            onClick={handleDownloadCSV}
+            disabled={results.length === 0}
+            className="py-2.5 px-4 rounded-xl font-cinzel font-bold text-xs uppercase tracking-wider bg-emerald-950/80 border border-emerald-600 text-emerald-200 hover:bg-emerald-900 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <span>Download CSV</span>
+          </button>
+
+          <button
+            onClick={() => setConfirmClearModal(true)}
+            disabled={results.length === 0}
+            className="py-2.5 px-4 rounded-xl font-cinzel font-bold text-xs uppercase tracking-wider bg-rose-950/80 border border-rose-700 text-rose-200 hover:bg-rose-900 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4 text-rose-400" />
+            <span>Clear Results</span>
+          </button>
         </div>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* MASTER LEADERBOARD TABLE */}
-      {/* ------------------------------------------------------------- */}
-      <div className="rounded-2xl border border-[#c5a059]/40 bg-[#0d1017] shadow-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead className="bg-[#131722] text-[#c5a059] uppercase tracking-wider font-cinzel font-bold border-b border-[#c5a059]/30 text-[11px]">
+      {/* Search Input */}
+      <div className="relative max-w-sm">
+        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Filter by team or ID..."
+          className="w-full pl-9 pr-4 py-2 text-xs rounded-xl"
+        />
+      </div>
+
+      {/* Results Table */}
+      {filteredResults.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl bg-[#0c0e15] border border-[#c5a059]/20 space-y-2">
+          <Trophy className="w-10 h-10 text-slate-600 mx-auto" />
+          <p className="text-slate-400 text-sm">
+            No candidate submissions recorded yet. Scores will appear here once candidates complete the quiz.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-[#c5a059]/30 bg-[#0c0e15] shadow-xl">
+          <table className="w-full text-left text-xs font-sans">
+            <thead className="bg-[#131722] text-[#ffd700] font-cinzel text-[11px] uppercase tracking-wider border-b border-[#c5a059]/30">
               <tr>
-                <th className="p-3.5 text-center">Rank</th>
-                <th className="p-3.5">Squad &amp; College</th>
-                <th className="p-3.5 text-center bg-amber-500/5">
-                  <div className="flex items-center justify-center gap-1">
-                    <span>1º Solved</span>
-                  </div>
-                </th>
-                <th className="p-3.5 text-center bg-blue-500/5">
-                  <div className="flex items-center justify-center gap-1">
-                    <span>2º Tests Passed</span>
-                  </div>
-                </th>
-                <th className="p-3.5 text-center bg-emerald-500/10 text-emerald-400 border-x border-emerald-500/30">
-                  <div className="flex items-center justify-center gap-1 font-extrabold">
-                    <Bug className="w-3.5 h-3.5" />
-                    <span>3º Errors Cleared</span>
-                  </div>
-                </th>
-                <th className="p-3.5 text-center bg-yellow-500/5">4º Finish Time</th>
-                <th className="p-3.5 text-center bg-cyan-500/5">5º Lines (Δ)</th>
-                <th className="p-3.5 text-center bg-purple-500/5">6º Executions</th>
-                <th className="p-3.5 text-center">Individual Times</th>
-                <th className="p-3.5 text-center">Fair Play</th>
-                <th className="p-3.5 text-center">Lang</th>
+                <th className="py-3 px-4">Rank</th>
+                <th className="py-3 px-4">Team</th>
+                <th className="py-3 px-4 text-center">Round 1</th>
+                <th className="py-3 px-4 text-center">Round 2</th>
+                <th className="py-3 px-4 text-center">Round 3</th>
+                <th className="py-3 px-4 text-center">Round 4</th>
+                <th className="py-3 px-4 text-right">Total Score</th>
+                <th className="py-3 px-4 text-right">Submitted Time</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#c5a059]/20 font-sans text-slate-300">
-              {filteredLeaderboard.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="p-10 text-center text-slate-500 font-cinzel">
-                    No evaluated tournament submissions match your search query.
-                  </td>
-                </tr>
-              ) : (
-                filteredLeaderboard.map((entry) => {
-                  const isExpanded = !!expandedTimings[entry.teamId];
-                  return (
-                    <React.Fragment key={entry.teamId}>
-                      <tr
-                        onClick={() => toggleExpand(entry.teamId)}
-                        className={`cursor-pointer transition-colors ${
-                          entry.rank === 1
-                            ? "bg-[#ffd700]/5 hover:bg-[#ffd700]/10 font-medium"
-                            : entry.rank <= 3
-                            ? "bg-slate-900/50 hover:bg-slate-800/60"
-                            : "hover:bg-[#131722]/60"
-                        }`}
-                      >
-                        {/* Rank */}
-                        <td className="p-3.5 text-center flex items-center justify-center">
-                          {getRankBadge(entry.rank)}
-                        </td>
+            <tbody className="divide-y divide-slate-800 text-slate-300">
+              {filteredResults.map((res, idx) => {
+                const r1 = res.perRoundScores?.["round-1"] ?? 0;
+                const r2 = res.perRoundScores?.["round-2"] ?? 0;
+                const r3 = res.perRoundScores?.["round-3"] ?? 0;
+                const r4 = res.perRoundScores?.["round-4"] ?? 0;
 
-                        {/* Squad & College */}
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-[11px] font-bold text-[#ffd700] px-1.5 py-0.5 rounded bg-[#c5a059]/15 border border-[#c5a059]/40">
-                              {entry.teamId}
-                            </span>
-                            <div>
-                              <div className="font-bold text-white font-cinzel">{entry.teamName}</div>
-                              <div className="text-[10.5px] text-slate-400 font-sans truncate max-w-xs">
-                                {entry.collegeName}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Priority 1: Missions Completed */}
-                        <td className="p-3.5 text-center font-mono bg-amber-500/5">
-                          <span className={`px-2.5 py-1 rounded font-bold text-xs ${
-                            entry.questionsCompleted && entry.questionsCompleted >= (entry.totalQuestions || 9)
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                              : "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-                          }`}>
-                            {entry.questionsCompleted || 0} / {entry.totalQuestions || 9}
-                          </span>
-                        </td>
-
-                        {/* Priority 2: Tests Passed */}
-                        <td className="p-3.5 text-center font-mono bg-blue-500/5">
-                          <span
-                            className={`font-bold text-xs ${
-                              entry.testCasesPassed === entry.totalTestCases
-                                ? "text-emerald-400"
-                                : "text-blue-300"
-                            }`}
-                          >
-                            {entry.testCasesPassed} / {entry.totalTestCases}
-                          </span>
-                        </td>
-
-                        {/* Priority 3: Errors Cleared (Highlight Badge) */}
-                        <td className="p-3.5 text-center font-mono bg-emerald-950/30 border-x border-emerald-500/30">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-extrabold text-xs shadow-sm">
-                            <Bug className="w-3 h-3 text-emerald-400" />
-                            {entry.errorsCleared !== undefined ? entry.errorsCleared : 0} Bugs Cleared
-                          </span>
-                        </td>
-
-                        {/* Priority 4: All Question Finish Time */}
-                        <td className="p-3.5 text-center font-mono bg-yellow-500/5">
-                          <span className="text-[#ffd700] font-bold text-sm block">
-                            {entry.totalFinishTimeFormatted || entry.timeTakenFormatted}
-                          </span>
-                        </td>
-
-                        {/* Priority 5: Lines Changed / Added (Lower is better) */}
-                        <td className="p-3.5 text-center font-mono bg-cyan-500/5">
-                          <span className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold text-xs" title="Fewer lines changed/added ranks first">
-                            {entry.linesChanged !== undefined ? `${entry.linesChanged} Δ` : "0 Δ"}
-                          </span>
-                        </td>
-
-                        {/* Priority 6: Total Execution Count per team */}
-                        <td className="p-3.5 text-center font-mono bg-purple-500/5">
-                          <span className="px-2 py-0.5 rounded bg-purple-500/10 border border-purple-500/30 text-purple-300 font-bold text-xs" title="Total code run and submit attempts across all questions">
-                            {entry.totalExecutions || 0} runs
-                          </span>
-                        </td>
-
-                        {/* Individual Mission Times */}
-                        <td className="p-3.5 text-center">
-                          {entry.questionTimings && entry.questionTimings.length > 0 ? (
-                            <div className="flex items-center justify-center gap-1 flex-wrap max-w-xs mx-auto">
-                              {entry.questionTimings.slice(0, 3).map((qt, idx) => (
-                                <span
-                                  key={qt.questionId || idx}
-                                  className="px-1.5 py-0.5 rounded bg-slate-800 border border-[#c5a059]/30 text-slate-200 font-mono text-[9.5px] font-semibold"
-                                  title={`Q${idx + 1}: ${qt.timeTakenFormatted} (${qt.executionCount || 0} runs)`}
-                                >
-                                  Q{idx + 1}: {qt.timeTakenFormatted}
-                                </span>
-                              ))}
-                              {entry.questionTimings.length > 3 && (
-                                <span className="text-[10px] text-[#ffd700] font-mono font-bold">
-                                  +{entry.questionTimings.length - 3} more
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[10px] text-slate-500 font-mono font-medium">
-                              {entry.timeTakenFormatted || "—"}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Fair Play Audit */}
-                        <td className="p-3.5 text-center font-mono text-[11px]">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <span
-                              className={`px-1.5 py-0.5 rounded font-bold ${
-                                entry.tabSwitchCount === 0
-                                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                  : entry.tabSwitchCount >= 3
-                                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                                  : "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-                              }`}
-                              title={`${entry.tabSwitchCount} tab switch events`}
-                            >
-                              {entry.tabSwitchCount} Tabs
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded ${
-                                entry.copyPasteCount === 0
-                                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                  : "bg-amber-500/10 text-amber-300 border border-amber-500/30"
-                              }`}
-                              title={`${entry.copyPasteCount} copy-paste events`}
-                            >
-                              {entry.copyPasteCount} CP
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* Lang */}
-                        <td className="p-3.5 text-center font-mono text-[10px] text-slate-400">
-                          {entry.language}
-                        </td>
-                      </tr>
-
-                      {/* Expandable Per-Question Drawer */}
-                      {isExpanded && entry.questionTimings && entry.questionTimings.length > 0 && (
-                        <tr className="bg-[#080a10] border-b border-[#c5a059]/20">
-                          <td colSpan={11} className="p-4">
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between text-xs font-cinzel font-bold text-[#ffd700]">
-                                <span>Detailed Mission Breakdown for {entry.teamName} ({entry.teamId})</span>
-                                <span className="font-mono text-slate-400 text-[11px]">
-                                  Total Runs: {entry.totalExecutions || 0} &bull; Total Lines: {entry.linesOfCode} LOC
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs font-mono">
-                                {entry.questionTimings.map((qt, idx) => (
-                                  <div
-                                    key={qt.questionId || idx}
-                                    className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1"
-                                  >
-                                    <div className="flex items-center justify-between font-bold text-white">
-                                      <span className="truncate">{qt.questionTitle}</span>
-                                      <span className="text-[#ffd700]">Q{idx + 1}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between text-[11px] text-slate-400">
-                                      <span>Time: <strong className="text-amber-300">{qt.timeTakenFormatted}</strong></span>
-                                      <span>Runs: <strong className="text-purple-300">{qt.executionCount || 0}</strong></span>
-                                    </div>
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="text-blue-300">
-                                        Tests: {qt.passedCount || 0}/{qt.totalTests || 3}
-                                      </span>
-                                      <span className="text-emerald-400 font-bold">
-                                        Errors Cleared: {qt.errorClearCount !== undefined ? qt.errorClearCount : (qt.passedCount && qt.passedCount > 0 ? 1 : 0)}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })
-              )}
+                return (
+                  <tr
+                    key={res.id}
+                    className="hover:bg-white/5 transition-colors"
+                  >
+                    <td className="py-3 px-4 font-bold font-cinzel text-amber-300">
+                      #{idx + 1}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-white">
+                        {res.team}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono">
+                        ID: {res.userId}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono">{r1}</td>
+                    <td className="py-3 px-4 text-center font-mono">{r2}</td>
+                    <td className="py-3 px-4 text-center font-mono">{r3}</td>
+                    <td className="py-3 px-4 text-center font-mono">{r4}</td>
+                    <td className="py-3 px-4 text-right font-mono font-bold text-[#ffd700] text-sm">
+                      {res.totalScore}
+                    </td>
+                    <td className="py-3 px-4 text-right text-slate-400 font-mono text-[11px]">
+                      {new Date(res.submittedAt).toLocaleTimeString()}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
+
+      {/* CONFIRM CLEAR MODAL */}
+      {confirmClearModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-[#0c0e15] border border-rose-500/50 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <Trash2 className="w-10 h-10 text-rose-400 mx-auto" />
+            <h3 className="font-cinzel text-base font-bold text-white">
+              Clear All Candidate Results?
+            </h3>
+            <p className="text-xs text-slate-400">
+              This will permanently delete all {results.length} recorded exam submissions from local storage and Firebase.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                onClick={() => setConfirmClearModal(false)}
+                className="py-2 px-4 rounded-xl border border-slate-700 text-slate-300 hover:bg-white/5 cursor-pointer text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleClearResults}
+                className="py-2 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-cinzel font-bold text-xs uppercase cursor-pointer"
+              >
+                Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

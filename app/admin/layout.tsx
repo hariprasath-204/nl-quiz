@@ -80,8 +80,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         if (!isSuperAdmin) {
           const allowed = parsed.allowedNavs || ["/admin/dashboard"];
-          // Always allow dashboard and login
+          // Always allow dashboard, quiz admin and login
           const isAllowed =
+            pathname === "/admin" ||
             pathname === "/admin/dashboard" ||
             pathname === "/admin/login" ||
             allowed.some((nav) => pathname === nav || pathname.startsWith(nav + "/"));
@@ -110,7 +111,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return null;
   }
 
-  // 26 Complete Working Administrative Menus Categorized
+  // Complete Working Administrative Menus Categorized
   const allMenuCategories = [
     {
       category: "Event & Setup",
@@ -130,13 +131,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       category: "Examination & Evaluation",
       items: [
-        { label: "Language Settings", href: "/admin/languages", icon: Code2 },
         { label: "Round Setting", href: "/admin/rounds", icon: Layers },
         { label: "Question Setting", href: "/admin/questions", icon: HelpCircle },
         { label: "Timer & Duration Settings", href: "/admin/timer-settings", icon: Clock },
-        { label: "Submission Management", href: "/admin/submissions", icon: FileCheck2 },
         { label: "Leaderboard Management", href: "/admin/leaderboard", icon: Trophy },
-        { label: "Test Case & Code Results", href: "/admin/testcase-results", icon: FileCode2 },
       ],
     },
     {
@@ -145,13 +143,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { label: "Copy-Paste Logs", href: "/admin/copy-paste", icon: ClipboardCopy },
         { label: "Tab Switching Monitor", href: "/admin/tab-switching", icon: EyeOff },
         { label: "Session & Device Locks", href: "/admin/sessions", icon: Laptop },
-      ],
-    },
-    {
-      category: "Engine & Hardware",
-      items: [
-        { label: "Execution Queue", href: "/admin/execution-queue", icon: Layers },
-        { label: "API Key Management", href: "/admin/api-keys", icon: Key },
       ],
     },
     {

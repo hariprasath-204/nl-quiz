@@ -1,10 +1,14 @@
+import { quizConfig } from "./quiz-config";
+
+export { quizConfig };
+
 export const siteConfig = {
-  name: "NATIONAL LEVEL DEBUGGING 2k26",
+  name: quizConfig.eventName,
   edition: "2k26",
-  tagline: "National Level Collegiate Coding Championship",
-  institution: "Ayya Nadar Janaki Ammal College (Autonomous)",
-  department: "Department of Computer Applications (MCA)",
-  location: "Sivakasi - 626124, Tamil Nadu, India",
+  tagline: quizConfig.concept,
+  institution: quizConfig.institution,
+  department: quizConfig.department,
+  location: quizConfig.location,
   durationMinutes: 120,
   teamSize: 2,
   maxTeams: 34,
@@ -12,10 +16,10 @@ export const siteConfig = {
   contact: {
     convenor: "Dr. P. Murugesan, Head & Associate Professor",
     studentCoordinators: [
-      { name: "K. R. Hariharan", phone: "+91 98421 55678", email: "hari.debugging@anjac.ac.in" },
-      { name: "S. Priya Dharshini", phone: "+91 94432 99821", email: "priya.debugging@anjac.ac.in" }
+      { name: "K. R. Hariharan", phone: "+91 98421 55678", email: "hari.quiz@anjac.ac.in" },
+      { name: "S. Priya Dharshini", phone: "+91 94432 99821", email: "priya.quiz@anjac.ac.in" }
     ],
-    email: "mca.debugging@anjac.ac.in",
+    email: "mca.quiz@anjac.ac.in",
     website: "https://anjac.ac.in"
   },
   starterCode: {

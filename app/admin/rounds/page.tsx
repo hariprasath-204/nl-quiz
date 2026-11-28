@@ -1,329 +1,231 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Layers,
-  Plus,
-  Trash2,
-  Edit2,
   Save,
   CheckCircle2,
   AlertTriangle,
-  Loader2,
-  X,
-  ListOrdered,
+  Clock,
   Sparkles,
+  Award,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
-import { Round } from "@/types";
+import { quizConfig } from "@/config/quiz-config";
+import { loadQuizData, saveQuizData } from "@/lib/quiz-store";
+import { QuizRound } from "@/lib/quiz-types";
 
-export default function RoundsManagementPage() {
-  const [rounds, setRounds] = useState<Round[]>([]);
+export default function RoundsSettingPage() {
+  const [rounds, setRounds] = useState<QuizRound[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
-  // Form state
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [roundName, setRoundName] = useState<string>("Round 1");
-  const [order, setOrder] = useState<number>(1);
-  const [questionsTarget, setQuestionsTarget] = useState<number>(1);
-
-  const fetchRounds = async () => {
-    try {
-      setIsLoading(true);
-      const res = await fetch("/api/admin/rounds");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.rounds)) {
-        setRounds(data.rounds);
-        if (!editingId) {
-          const nextOrder = data.rounds.length + 1;
-          setOrder(nextOrder);
-          setRoundName(`Round ${nextOrder}`);
-        }
-      }
-    } catch (e) {
-      console.error("Failed to fetch rounds:", e);
-    } finally {
-      setIsLoading(false);
-    }
+  const showToast = (type: "success" | "error", text: string) => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 4000);
   };
 
   useEffect(() => {
-    fetchRounds();
+    const data = loadQuizData();
+    setRounds(data.rounds);
+    setIsLoading(false);
   }, []);
 
-  const resetForm = () => {
-    setEditingId(null);
-    const nextOrder = rounds.length + 1;
-    setRoundName(`Round ${nextOrder}`);
-    setOrder(nextOrder);
-    setQuestionsTarget(1);
-  };
-
-  const handleEditClick = (round: Round) => {
-    setEditingId(round.id);
-    setRoundName(round.name);
-    setOrder(round.order);
-    setQuestionsTarget(round.questionsTarget || 1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleSaveRound = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!roundName.trim()) {
-      modalAlert("Please enter a Round Name.", "Validation Error", "error");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const payload: Partial<Round> = {
-        id: editingId || undefined,
-        name: roundName.trim(),
-        order: Number(order) || 1,
-        questionsTarget: Number(questionsTarget) || 1,
-      };
-
-      const res = await fetch("/api/admin/rounds", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        setSaveSuccess(editingId ? "Round sequence updated successfully!" : "Round sequence added successfully!");
-        setRounds(data.rounds || []);
-        resetForm();
-        setTimeout(() => setSaveSuccess(null), 3500);
-      } else {
-        modalAlert(data.error || "Failed to save round.", "Save Error", "error");
-      }
-    } catch (err: any) {
-      modalAlert(err.message || "Failed to save round.", "Network Error", "error");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteRound = async (round: Round) => {
-    const ok = await modalConfirm(
-      `Are you sure you want to delete ${round.name} (Level ${round.order})?`,
-      "Delete Round Sequence",
-      "error"
+  const handleUpdateField = (
+    roundId: string,
+    field: keyof QuizRound,
+    value: any
+  ) => {
+    setRounds((prev) =>
+      prev.map((r) => (r.id === roundId ? { ...r, [field]: value } : r))
     );
-    if (!ok) return;
+  };
 
+  const handleSaveRounds = async () => {
     try {
-      const res = await fetch(`/api/admin/rounds?id=${round.id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: round.id }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setRounds(data.rounds || []);
-        if (editingId === round.id) resetForm();
-        setSaveSuccess("Round deleted successfully.");
-        setTimeout(() => setSaveSuccess(null), 3000);
-      } else {
-        modalAlert(data.error || "Failed to delete round.", "Delete Error", "error");
-      }
+      await saveQuizData({ rounds });
+      showToast("success", "Round configuration saved successfully.");
     } catch (err: any) {
-      modalAlert(err.message || "Failed to delete round.", "Network Error", "error");
+      showToast("error", err.message || "Failed to save rounds.");
     }
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#ffd700]" />
+      <div className="flex items-center justify-center p-12 text-amber-200 font-cinzel text-sm">
+        Loading Round Configurations...
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto font-sans text-slate-200">
-      {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2.5">
-            <Layers className="w-7 h-7 text-[#ffd700]" />
-            <span>Event Rounds &amp; Levels</span>
-          </h1>
-          <p className="text-xs text-[#e7ca7a]/70 font-sans mt-1">
-            Configure championship round sequences and mission targets for NATIONAL LEVEL DEBUGGING 2k26.
-          </p>
-        </div>
-      </div>
-
-      {saveSuccess && (
-        <div className="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/60 text-emerald-200 text-xs flex items-center gap-2.5 animate-fadeIn shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="font-semibold">{saveSuccess}</span>
+    <div className="space-y-6 max-w-5xl mx-auto font-sans select-none">
+      {/* Toast */}
+      {toastMessage && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 p-4 rounded-xl border flex items-center gap-3 text-xs sm:text-sm font-sans shadow-2xl animate-slideUp ${
+            toastMessage.type === "success"
+              ? "bg-emerald-950/90 border-emerald-500 text-emerald-200"
+              : "bg-rose-950/90 border-rose-500 text-rose-200"
+          }`}
+        >
+          {toastMessage.type === "success" ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+          )}
+          <span>{toastMessage.text}</span>
         </div>
       )}
 
-      {/* Add / Edit Round Sequence Form */}
-      <div className="p-6 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 shadow-[0_0_25px_rgba(197,160,89,0.15)] space-y-6 transition-all duration-300">
-        <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-3">
-          <h2 className="text-lg font-bold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#ffd700]" />
-            <span>{editingId ? "Edit Round Sequence" : "Add New Round Sequence"}</span>
-          </h2>
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-xs text-slate-400 hover:text-white flex items-center gap-1 border border-slate-700 hover:border-[#c5a059] px-2.5 py-1 rounded-lg transition-colors font-cinzel"
-            >
-              <X className="w-3.5 h-3.5" /> Cancel Edit
-            </button>
-          )}
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[#c5a059]/30">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30">
+              Quiz Setup
+            </span>
+            <span className="text-xs text-slate-400 font-cinzel">
+              {quizConfig.eventName}
+            </span>
+          </div>
+          <h1 className="text-2xl font-cinzel font-black text-[#ffd700] tracking-wide mt-1">
+            Round Setting
+          </h1>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Configure the 4 competition rounds, active status, and marks per question.
+          </p>
         </div>
 
-        <form onSubmit={handleSaveRound} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {/* Round Name */}
-            <div>
-              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-2 uppercase tracking-wider">
-                Round Name
-              </label>
-              <input
-                type="text"
-                value={roundName}
-                onChange={(e) => setRoundName(e.target.value)}
-                placeholder="e.g. Round 1"
-                required
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
-              />
-            </div>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin/timer-settings"
+            className="py-2.5 px-4 rounded-xl font-cinzel text-xs uppercase tracking-wider border border-[#c5a059]/40 bg-[#131722] text-[#ffd700] hover:border-[#ffd700] transition-all flex items-center gap-1.5"
+          >
+            <Clock className="w-3.5 h-3.5 text-amber-400" />
+            <span>Timer &amp; Duration</span>
+            <ExternalLink className="w-3 h-3 text-slate-400" />
+          </Link>
 
-            {/* Sequence Order / Level */}
-            <div>
-              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-2 uppercase tracking-wider">
-                Level Order
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={order}
-                onChange={(e) => setOrder(parseInt(e.target.value) || 1)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] text-xs font-mono font-bold focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
-              />
-            </div>
-
-            {/* Number of Questions (Target) */}
-            <div>
-              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-2 uppercase tracking-wider">
-                Number of Questions (Target)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={questionsTarget}
-                onChange={(e) => setQuestionsTarget(parseInt(e.target.value) || 1)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] text-xs font-mono font-bold focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button
-              type="submit"
-              variant="cyan"
-              size="md"
-              disabled={isSubmitting}
-              className="px-6 py-2.5 shadow-lg shadow-[#ffd700]/20"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> SAVING...
-                </>
-              ) : editingId ? (
-                <>
-                  <Save className="w-4 h-4 mr-1.5" /> UPDATE ROUND
-                </>
-              ) : (
-                <>
-                  <Plus className="w-4 h-4 mr-1.5" /> ADD ROUND
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
+          <button
+            onClick={handleSaveRounds}
+            className="py-2.5 px-6 rounded-xl font-cinzel font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-[#ffd700] to-[#c5a059] text-black hover:opacity-90 transition-all flex items-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(255,215,0,0.25)]"
+          >
+            <Save className="w-4 h-4" />
+            <span>Save Rounds</span>
+          </button>
+        </div>
       </div>
 
-      {/* Rounds Table */}
-      <div className="space-y-3">
-        <h2 className="text-xl font-bold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2">
-          <ListOrdered className="w-5 h-5 text-[#ffd700]" />
-          <span>Configured Rounds</span>
-        </h2>
-
-        <div className="rounded-2xl bg-[#0c0e15] border border-[#c5a059]/30 overflow-hidden shadow-2xl backdrop-blur-md">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#131722] border-b border-[#c5a059]/30 text-[#e7ca7a] font-cinzel font-bold uppercase tracking-wider">
-                <tr>
-                  <th className="py-3.5 px-5">Order</th>
-                  <th className="py-3.5 px-5">Round Name</th>
-                  <th className="py-3.5 px-5">Questions Target</th>
-                  <th className="py-3.5 px-5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#c5a059]/20 font-sans">
-                {rounds.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-slate-400 font-sans text-xs">
-                      No rounds created yet. Add a round above.
-                    </td>
-                  </tr>
-                ) : (
-                  rounds.map((round) => (
-                    <tr key={round.id} className="hover:bg-[#161c2a] transition-colors">
-                      <td className="py-4 px-5 font-cinzel font-bold text-white">
-                        Level {round.order}
-                      </td>
-                      <td className="py-4 px-5 text-[#ffd700] font-cinzel font-bold text-sm">
-                        {round.name}
-                      </td>
-                      <td className="py-4 px-5">
-                        <span className="inline-block px-3 py-1 rounded-lg bg-[#c5a059]/15 border border-[#ffd700]/30 text-[#ffd700] font-mono font-bold text-xs shadow-sm">
-                          {round.questionsTarget || 1} {round.questionsTarget === 1 ? "Question" : "Questions"}
-                        </span>
-                      </td>
-                      <td className="py-4 px-5 text-right space-x-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditClick(round)}
-                          className="px-3 py-1 text-xs"
-                        >
-                          <Edit2 className="w-3 h-3 mr-1" /> EDIT
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleDeleteRound(round)}
-                          className="px-3 py-1 text-xs"
-                        >
-                          <Trash2 className="w-3 h-3 mr-1" /> DELETE
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+      {/* Information Banner */}
+      <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs text-amber-200/90 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Clock className="w-4 h-4 text-[#ffd700] shrink-0" />
+          <span>
+            <strong>Timer Note:</strong> Question timers and countdown durations are exclusively configured in the{" "}
+            <Link href="/admin/timer-settings" className="underline text-[#ffd700] font-semibold hover:text-white">
+              Timer &amp; Duration Settings
+            </Link>{" "}
+            page.
+          </span>
         </div>
+        <Link
+          href="/admin/timer-settings"
+          className="text-[11px] font-cinzel uppercase tracking-wider text-[#ffd700] shrink-0 hover:underline"
+        >
+          Configure Timers &rarr;
+        </Link>
+      </div>
+
+      {/* Rounds Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        {rounds.map((rnd) => (
+          <div
+            key={rnd.id}
+            className={`p-6 rounded-2xl border transition-all ${
+              rnd.enabled
+                ? "bg-[#0c0e15] border-[#c5a059]/40 shadow-xl"
+                : "bg-[#08090e] border-slate-800 opacity-60"
+            }`}
+          >
+            {/* Top Bar */}
+            <div className="flex items-center justify-between pb-3 border-b border-[#c5a059]/20">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[#ffd700] font-cinzel font-bold text-sm flex items-center justify-center">
+                  #{rnd.roundNumber}
+                </span>
+                <div>
+                  <div className="text-xs font-mono uppercase text-[#ffd700]">
+                    {rnd.type}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    ID: {rnd.id}
+                  </div>
+                </div>
+              </div>
+
+              {/* Status Toggle */}
+              <label className="flex items-center gap-2 cursor-pointer p-1.5 rounded-lg bg-[#131722] border border-[#c5a059]/20">
+                <span className={`text-xs font-cinzel font-bold uppercase ${rnd.enabled ? "text-emerald-400" : "text-slate-400"}`}>
+                  {rnd.enabled ? "Active" : "Disabled"}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={rnd.enabled}
+                  onChange={(e) =>
+                    handleUpdateField(rnd.id, "enabled", e.target.checked)
+                  }
+                  className="w-4 h-4 rounded accent-[#ffd700] cursor-pointer"
+                />
+              </label>
+            </div>
+
+            {/* Fields (NO TIMER INPUT HERE) */}
+            <div className="space-y-4 pt-4 text-xs font-sans">
+              <div>
+                <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
+                  Round Title
+                </label>
+                <input
+                  type="text"
+                  value={rnd.title}
+                  onChange={(e) =>
+                    handleUpdateField(rnd.id, "title", e.target.value)
+                  }
+                  className="w-full text-sm py-2.5 px-3 rounded-xl font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
+                  Marks / Question
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={rnd.marksPerQuestion}
+                    onChange={(e) =>
+                      handleUpdateField(
+                        rnd.id,
+                        "marksPerQuestion",
+                        parseInt(e.target.value) || 1
+                      )
+                    }
+                    className="w-full text-sm py-2.5 px-3 rounded-xl font-mono"
+                  />
+                  <Award className="w-4 h-4 text-slate-500 absolute right-3 top-3 pointer-events-none" />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

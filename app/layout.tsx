@@ -7,12 +7,11 @@ import { PageNavigationLoader } from "@/components/page-navigation-loader";
 import { PopupProvider } from "@/components/ui/modal-popup";
 import { SiteMaintenanceGuard } from "@/components/site-maintenance-guard";
 import { GlobalMagicalBackground } from "@/components/global-magical-background";
-import { siteConfig } from "@/config/site";
+import { siteConfig, quizConfig } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: "NATIONAL LEVEL DEBUGGING 2k26",
-  description:
-    "NATIONAL LEVEL DEBUGGING 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
+  title: quizConfig.eventName,
+  description: `${quizConfig.eventName} - ${quizConfig.concept} organized by ${quizConfig.department}, ${quizConfig.institution}, ${quizConfig.location}.`,
   icons: {
     icon: [
       { url: "/icon.png" },

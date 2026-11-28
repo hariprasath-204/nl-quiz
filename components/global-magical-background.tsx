@@ -45,12 +45,7 @@ export function GlobalMagicalBackground() {
   const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // STRICT RULE: All pages have magical background animation EXCEPT the exam arena page (/exam)
-  const isExamPage = pathname === "/exam" || pathname === "/exam/";
-
   useEffect(() => {
-    if (isExamPage) return;
-
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -474,12 +469,7 @@ export function GlobalMagicalBackground() {
       window.removeEventListener("mousemove", handleMouseMove);
       clearTimeout(mouseTimeout);
     };
-  }, [isExamPage]);
-
-  // If on the exam page, do NOT render any background animation
-  if (isExamPage) {
-    return null;
-  }
+  }, []);
 
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">

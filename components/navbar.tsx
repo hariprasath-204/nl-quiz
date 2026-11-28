@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { siteConfig } from "@/config/site";
+import { siteConfig, quizConfig } from "@/config/site";
 import { WebsiteMenuItem } from "@/types";
 
 export function Navbar() {
@@ -85,7 +85,7 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {(general.eventName || "NATIONAL LEVEL DEBUGGING 2k26")
+                  {(general.eventName || quizConfig.eventName)
                     .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
                     .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
                     .toUpperCase()}
@@ -101,7 +101,7 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {(general.eventName || "NATIONAL LEVEL DEBUGGING 2k26")
+                  {(general.eventName || quizConfig.eventName)
                     .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
                     .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
                     .toUpperCase()}
