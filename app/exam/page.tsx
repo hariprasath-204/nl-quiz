@@ -31,8 +31,14 @@ import {
   Sparkles,
   Lock,
   Maximize2,
-  Minimize2,
   AlertTriangle,
+  RotateCcw,
+  ZoomIn,
+  X,
+  Link2,
+  Eye,
+  Check,
+  ArrowRightLeft,
 } from "lucide-react";
 
 // Fisher-Yates shuffle helper
@@ -118,6 +124,7 @@ export default function ExamPage() {
 
   // Round 3 (Picture Link):
   const [pictureLinkInput, setPictureLinkInput] = useState<string>("");
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   // Round 4 (Match the Order):
   const [matchPairs, setMatchPairs] = useState<{ [subQId: string]: string }>({});
@@ -477,6 +484,41 @@ export default function ExamPage() {
     }
   };
 
+  const handleLetterHuntClearAll = () => {
+    setLetterHuntBoxes(new Array(letterHuntBoxes.length).fill(""));
+    setLetterHuntTiles((prev) => prev.map((t) => ({ ...t, used: false })));
+  };
+
+  // Keyboard typing support for Letter Hunt
+  useEffect(() => {
+    if (examStage !== "in_question" || currentQ?.type !== "letter-hunt") return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        for (let i = letterHuntBoxes.length - 1; i >= 0; i--) {
+          if (letterHuntBoxes[i]) {
+            handleBoxClick(i);
+            break;
+          }
+        }
+      } else if (e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) {
+        const char = e.key.toUpperCase();
+        const availableTile = letterHuntTiles.find(
+          (t) => !t.used && t.letter.toUpperCase() === char
+        );
+        if (availableTile) {
+          handleTileClick(availableTile.id);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [examStage, currentQ, letterHuntBoxes, letterHuntTiles]);
+
   // Match the Order Interaction
   const handleSubQuestionClick = (subQId: string) => {
     if (matchPairs[subQId]) {
@@ -499,6 +541,11 @@ export default function ExamPage() {
 
     updated[selectedSubQId] = answerText;
     setMatchPairs(updated);
+    setSelectedSubQId(null);
+  };
+
+  const handleResetAllMatches = () => {
+    setMatchPairs({});
     setSelectedSubQId(null);
   };
 
@@ -881,13 +928,18 @@ export default function ExamPage() {
       <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-8 flex flex-col justify-between">
         <div className="space-y-6">
           {/* Question Text Box (STRICTLY NO MARKS DISPLAYED) */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 shadow-xl space-y-2">
+          <div className="p-6 sm:p-8 rounded-2xl bg-[#0a0d14]/90 backdrop-blur-md border border-[#c5a059]/40 shadow-[0_0_35px_rgba(0,0,0,0.8)] space-y-3 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#ffd700] to-transparent" />
             <div className="flex items-center justify-between">
-              <span className="text-xs font-cinzel text-amber-400 uppercase tracking-wider font-semibold">
-                Question {currentQuestionIndex + 1}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-cinzel text-amber-300 uppercase tracking-widest font-semibold">
+                <Sparkles className="w-3 h-3 text-[#ffd700]" />
+                <span>Question {currentQuestionIndex + 1} of {roundQuestions.length}</span>
+              </span>
+              <span className="text-[11px] font-cinzel text-slate-400 uppercase tracking-wider">
+                {currentRound.title}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-medium text-white leading-relaxed">
+            <h2 className="text-base sm:text-lg font-medium text-white leading-relaxed pt-1">
               {currentQ.question}
             </h2>
           </div>
@@ -926,171 +978,388 @@ export default function ExamPage() {
             </div>
           )}
 
-          {/* ================= ROUND 2: LETTER HUNT ================= */}
+          {/* ================= ROUND 2: LETTER HUNT (DECODER MATRIX) ================= */}
           {currentQ.type === "letter-hunt" && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-4 bg-[#0c0e15] border border-[#c5a059]/30 rounded-2xl">
-                {letterHuntBoxes.map((letter, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleBoxClick(idx)}
-                    className={`w-11 h-13 sm:w-13 sm:h-16 rounded-xl border-2 font-mono text-xl sm:text-2xl font-black flex items-center justify-center transition-all cursor-pointer ${
-                      letter
-                        ? "bg-[#161c2e] border-[#ffd700] text-[#ffd700] shadow-[0_0_12px_rgba(255,215,0,0.3)] animate-popIn"
-                        : "bg-[#080a10] border-dashed border-slate-700 text-slate-500 hover:border-slate-500"
-                    }`}
-                  >
-                    {letter || ""}
-                  </button>
-                ))}
-              </div>
-
-              <div className="text-center text-xs text-slate-400 font-sans">
-                Tap letters below to fill boxes. Tap a filled box to remove a letter.
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 max-w-lg mx-auto">
-                {letterHuntTiles.map((tile) => (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    disabled={tile.used}
-                    onClick={() => handleTileClick(tile.id)}
-                    className={`w-10 h-12 sm:w-12 sm:h-14 rounded-xl border font-mono text-lg sm:text-xl font-bold flex items-center justify-center transition-all cursor-pointer ${
-                      tile.used
-                        ? "opacity-25 bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed"
-                        : "bg-[#131722] border-[#c5a059]/40 text-amber-200 hover:border-[#ffd700] hover:scale-105 active:scale-95 shadow-md"
-                    }`}
-                  >
-                    {tile.letter}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ================= ROUND 3: PICTURE LINK ================= */}
-          {currentQ.type === "picture-link" && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-                {(currentQ.images || []).map((imgUrl, imgIdx) => (
-                  <React.Fragment key={imgIdx}>
-                    <div className="relative w-48 h-36 sm:w-56 sm:h-44 rounded-xl overflow-hidden border-2 border-[#c5a059]/40 bg-[#131722] shadow-lg group">
-                      <Image
-                        src={imgUrl}
-                        alt={`Clue ${imgIdx + 1}`}
-                        fill
-                        unoptimized
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                    {imgIdx < (currentQ.images?.length || 0) - 1 && (
-                      <div className="text-2xl sm:text-3xl font-black text-[#ffd700] font-cinzel">
-                        +
-                      </div>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-
-              <div className="max-w-md mx-auto space-y-2">
-                <label className="block text-xs font-cinzel text-amber-300 uppercase tracking-wider text-center">
-                  Connecting Answer
-                </label>
-                <input
-                  type="text"
-                  autoComplete="off"
-                  value={pictureLinkInput}
-                  onChange={(e) => setPictureLinkInput(e.target.value)}
-                  placeholder="Type connecting word or phrase..."
-                  className="w-full text-center uppercase tracking-widest font-mono text-base sm:text-lg py-3 px-4 rounded-xl"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ================= ROUND 4: MATCH THE ORDER ================= */}
-          {currentQ.type === "match-order" && (
-            <div className="space-y-4">
-              {currentQ.instruction && (
-                <p className="text-xs sm:text-sm text-slate-300 italic text-center font-sans">
-                  {currentQ.instruction}
-                </p>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                <div className="space-y-3">
-                  <div className="text-xs font-cinzel text-amber-400 uppercase tracking-wider font-semibold">
-                    Questions
+              <div className="p-5 sm:p-7 rounded-2xl bg-[#0a0d14]/90 backdrop-blur-md border border-[#c5a059]/40 shadow-[0_0_40px_rgba(0,0,0,0.8)] space-y-6">
+                {/* Console Bar */}
+                <div className="flex items-center justify-between border-b border-[#c5a059]/20 pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#ffd700] animate-pulse" />
+                    <span className="text-xs font-cinzel text-amber-300 font-bold uppercase tracking-wider">
+                      Cipher Decoder Arena
+                    </span>
                   </div>
-                  {(currentQ.pairs || []).map((pair, idx) => {
-                    const isSelected = selectedSubQId === pair.id;
-                    const pairedAnswer = matchPairs[pair.id];
-
-                    return (
-                      <button
-                        key={pair.id}
-                        type="button"
-                        onClick={() => handleSubQuestionClick(pair.id)}
-                        className={`w-full p-3.5 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
-                          isSelected
-                            ? "bg-[#1a233a] border-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.25)]"
-                            : pairedAnswer
-                            ? "bg-[#111624] border-emerald-500/50"
-                            : "bg-[#0c0e15] border-[#c5a059]/30 hover:border-[#c5a059]/60"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-6 h-6 rounded-md bg-[#131722] border border-[#c5a059]/30 font-mono text-xs flex items-center justify-center text-[#ffd700]">
-                            {idx + 1}
-                          </span>
-                          <span className="text-sm font-sans text-white">{pair.question}</span>
-                        </div>
-                        {pairedAnswer && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono">
-                            Linked
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <span className="text-[11px] font-mono text-slate-300 bg-[#131722] px-2.5 py-1 rounded-lg border border-[#c5a059]/30">
+                      {letterHuntBoxes.filter((b) => b !== "").length} / {letterHuntBoxes.length} filled
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleLetterHuntClearAll}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-cinzel transition-all cursor-pointer"
+                      title="Clear all placed letters"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
                 </div>
 
+                {/* Solution Placement Slots (Holographic Rack) */}
                 <div className="space-y-3">
-                  <div className="text-xs font-cinzel text-amber-400 uppercase tracking-wider font-semibold">
-                    Answers (Tap to Link)
-                  </div>
-                  {shuffledMatchAnswers.map((ansText, ansIdx) => {
-                    const matchedSubQId = Object.keys(matchPairs).find(
-                      (key) => matchPairs[key] === ansText
-                    );
-                    const matchedIndex = (currentQ.pairs || []).findIndex(
-                      (p) => p.id === matchedSubQId
-                    );
-
-                    return (
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 bg-gradient-to-b from-[#131929]/80 to-[#0a0d14] border border-[#c5a059]/30 rounded-2xl shadow-inner min-h-[90px]">
+                    {letterHuntBoxes.map((letter, idx) => (
                       <button
-                        key={ansIdx}
+                        key={idx}
                         type="button"
-                        onClick={() => handleAnswerClick(ansText)}
-                        className={`w-full p-3.5 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
-                          matchedSubQId
-                            ? "bg-[#111624] border-emerald-500/50 text-emerald-200"
-                            : selectedSubQId
-                            ? "bg-[#0c0e15] border-[#ffd700]/50 hover:bg-[#161c2e] hover:border-[#ffd700] text-slate-200"
-                            : "bg-[#0c0e15] border-[#c5a059]/30 text-slate-300"
+                        onClick={() => handleBoxClick(idx)}
+                        className={`group relative w-12 h-14 sm:w-14 sm:h-18 rounded-2xl border-2 font-mono text-xl sm:text-2xl font-black flex items-center justify-center transition-all cursor-pointer ${
+                          letter
+                            ? "bg-gradient-to-br from-[#1a233d] to-[#121626] border-[#ffd700] text-[#ffd700] shadow-[0_0_20px_rgba(255,215,0,0.35),inset_0_1px_1px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95"
+                            : "bg-[#090b11]/80 border-dashed border-[#c5a059]/40 text-slate-600 hover:border-[#ffd700]/70 hover:bg-[#0f131f]"
                         }`}
                       >
-                        <span className="text-sm font-sans">{ansText}</span>
-                        {matchedIndex !== -1 && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-                            → #{matchedIndex + 1}
-                          </span>
+                        <span className="absolute top-1 left-1.5 text-[9px] font-mono text-slate-500 group-hover:text-amber-400/80">
+                          {idx + 1}
+                        </span>
+
+                        {letter ? (
+                          <>
+                            <span className="animate-popIn">{letter}</span>
+                            <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow">
+                              ✕
+                            </span>
+                          </>
+                        ) : (
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-700 group-hover:bg-[#ffd700]/50" />
                         )}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 font-sans">
+                    <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+                    <span>Click or type letters to place them. Click a filled tile or press Backspace to remove.</span>
+                  </div>
+                </div>
+
+                {/* Available Scrambled Letter Runes */}
+                <div className="space-y-2 pt-2">
+                  <div className="text-center">
+                    <span className="text-[10px] font-cinzel text-amber-300/80 uppercase tracking-widest">
+                      Available Cipher Runes
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 max-w-xl mx-auto p-4 rounded-2xl bg-[#0c0f18] border border-[#c5a059]/20">
+                    {letterHuntTiles.map((tile) => (
+                      <button
+                        key={tile.id}
+                        type="button"
+                        disabled={tile.used}
+                        onClick={() => handleTileClick(tile.id)}
+                        className={`w-11 h-13 sm:w-13 sm:h-15 rounded-xl border font-mono text-lg sm:text-xl font-black flex items-center justify-center transition-all ${
+                          tile.used
+                            ? "opacity-20 bg-slate-900/60 border-slate-800 text-slate-600 scale-95 cursor-not-allowed shadow-none"
+                            : "bg-gradient-to-b from-[#1c243c] to-[#111524] border-[#c5a059]/60 text-amber-200 hover:text-[#ffd700] hover:border-[#ffd700] shadow-[0_4px_0_#755823] hover:shadow-[0_2px_0_#755823] hover:translate-y-0.5 active:translate-y-1 active:shadow-none cursor-pointer"
+                        }`}
+                      >
+                        {tile.letter}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= ROUND 3: PICTURE LINK (SYNAPSE CLUES) ================= */}
+          {currentQ.type === "picture-link" && (
+            <div className="space-y-6">
+              <div className="p-5 sm:p-7 rounded-2xl bg-[#0a0d14]/90 backdrop-blur-md border border-[#c5a059]/40 shadow-[0_0_40px_rgba(0,0,0,0.8)] space-y-6">
+                <div className="flex items-center justify-between border-b border-[#c5a059]/20 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-[#ffd700]" />
+                    <span className="text-xs font-cinzel text-amber-300 font-bold uppercase tracking-wider">
+                      Synapse Visual Clues
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-300 bg-[#131722] px-2.5 py-1 rounded-lg border border-[#c5a059]/30">
+                    {(currentQ.images || []).length} Clues Exhibited
+                  </span>
+                </div>
+
+                {/* Gallery of Clue Images with Glowing Connectors */}
+                <div className="flex flex-col md:flex-row items-center justify-center gap-4 sm:gap-6 py-2">
+                  {(currentQ.images || []).map((imgUrl, imgIdx) => (
+                    <React.Fragment key={imgIdx}>
+                      <div className="group relative w-full max-w-[280px] h-48 sm:h-56 rounded-2xl overflow-hidden border-2 border-[#c5a059]/50 bg-[#0d1019] shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.3)] transition-all">
+                        {/* Clue Index Badge */}
+                        <div className="absolute top-2.5 left-2.5 z-10 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-[#c5a059]/40 text-[10px] font-cinzel text-[#ffd700] font-bold">
+                          CLUE 0{imgIdx + 1}
+                        </div>
+
+                        {/* Zoom Button */}
+                        <button
+                          type="button"
+                          onClick={() => setPreviewImage(imgUrl)}
+                          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-lg bg-black/70 backdrop-blur-md border border-[#c5a059]/40 text-amber-200 hover:text-white hover:border-[#ffd700] flex items-center justify-center transition-all cursor-pointer opacity-80 group-hover:opacity-100"
+                          title="Click to enlarge image"
+                        >
+                          <ZoomIn className="w-4 h-4" />
+                        </button>
+
+                        <Image
+                          src={imgUrl}
+                          alt={`Clue ${imgIdx + 1}`}
+                          fill
+                          unoptimized
+                          className="object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
+                        />
+
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                      </div>
+
+                      {/* Stylized Nexus Connector */}
+                      {imgIdx < (currentQ.images?.length || 0) - 1 && (
+                        <div className="flex flex-col items-center justify-center py-2 md:py-0">
+                          <div className="w-10 h-10 rounded-full bg-[#131722] border-2 border-[#ffd700]/70 text-[#ffd700] flex items-center justify-center shadow-[0_0_15px_rgba(255,215,0,0.3)]">
+                            <Link2 className="w-5 h-5 animate-pulse" />
+                          </div>
+                          <span className="text-[10px] font-cinzel text-amber-400/80 uppercase mt-1">LINK</span>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                {/* Connecting Answer Input Console */}
+                <div className="max-w-md mx-auto space-y-3 pt-2">
+                  <div className="text-center space-y-1">
+                    <label className="block text-xs font-cinzel font-bold text-[#ffd700] uppercase tracking-widest">
+                      Connecting Word / Phrase Solution
+                    </label>
+                    <p className="text-[11px] text-slate-400 font-sans">
+                      Find the single common thread connecting all the visual clues above.
+                    </p>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={pictureLinkInput}
+                      onChange={(e) => setPictureLinkInput(e.target.value)}
+                      placeholder="ENTER CONNECTING ANSWER..."
+                      className="w-full text-center uppercase tracking-widest font-mono text-base sm:text-lg py-3.5 px-10 rounded-xl bg-[#0e121d] border-2 border-[#c5a059]/50 text-white placeholder:text-slate-600 focus:border-[#ffd700] focus:shadow-[0_0_20px_rgba(255,215,0,0.3)] focus:outline-none transition-all"
+                    />
+                    {pictureLinkInput && (
+                      <button
+                        type="button"
+                        onClick={() => setPictureLinkInput("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Lightbox Modal */}
+              {previewImage && (
+                <div
+                  className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex items-center justify-center p-4"
+                  onClick={() => setPreviewImage(null)}
+                >
+                  <div className="relative max-w-4xl w-full max-h-[85vh] h-full flex flex-col items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImage(null)}
+                      className="absolute top-2 right-2 sm:-top-10 sm:right-0 px-3 py-1.5 rounded-lg bg-black/80 border border-[#c5a059]/40 text-[#ffd700] text-xs font-cinzel flex items-center gap-1.5 hover:bg-slate-900 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                      <span>Close Preview</span>
+                    </button>
+                    <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-[#ffd700]/60 shadow-[0_0_50px_rgba(255,215,0,0.3)]">
+                      <Image
+                        src={previewImage}
+                        alt="Clue Large Preview"
+                        fill
+                        unoptimized
+                        className="object-contain"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= ROUND 4: MATCH THE ORDER (RELATIONAL MATRIX) ================= */}
+          {currentQ.type === "match-order" && (
+            <div className="space-y-6">
+              <div className="p-5 sm:p-7 rounded-2xl bg-[#0a0d14]/90 backdrop-blur-md border border-[#c5a059]/40 shadow-[0_0_40px_rgba(0,0,0,0.8)] space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#c5a059]/20 pb-3 gap-3">
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="w-4 h-4 text-[#ffd700]" />
+                    <span className="text-xs font-cinzel text-amber-300 font-bold uppercase tracking-wider">
+                      Relational Pairing Matrix
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 bg-[#131722] px-3 py-1 rounded-xl border border-[#c5a059]/30">
+                      <span className="text-[11px] font-mono text-amber-200">
+                        {Object.keys(matchPairs).length} / {(currentQ.pairs || []).length} Pairs Linked
+                      </span>
+                      <div className="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-500 to-[#ffd700] transition-all duration-300"
+                          style={{
+                            width: `${(Object.keys(matchPairs).length / Math.max(1, (currentQ.pairs || []).length)) * 100}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleResetAllMatches}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-cinzel transition-all cursor-pointer"
+                      title="Reset all connections"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Instructions Pill */}
+                <div className="p-3 rounded-xl bg-[#131722]/80 border border-[#c5a059]/20 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-300 font-sans gap-2">
+                  <span>
+                    <strong className="text-[#ffd700]">Step 1:</strong> Tap an item in Column A to select it.{" "}
+                    <strong className="text-[#ffd700]">Step 2:</strong> Tap its matching answer in Column B.
+                  </span>
+                  {selectedSubQId && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-cinzel animate-pulse shrink-0">
+                      <span>Selecting pair...</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Dual Synchronized Columns */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                  {/* Left Column: Questions */}
+                  <div className="space-y-3">
+                    <div className="text-xs font-cinzel text-amber-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
+                      <span>Column A: Target Items</span>
+                    </div>
+
+                    {(currentQ.pairs || []).map((pair, idx) => {
+                      const isSelected = selectedSubQId === pair.id;
+                      const pairedAnswer = matchPairs[pair.id];
+
+                      return (
+                        <div
+                          key={pair.id}
+                          onClick={() => handleSubQuestionClick(pair.id)}
+                          className={`w-full p-4 rounded-xl border text-left transition-all flex flex-col gap-2 cursor-pointer ${
+                            isSelected
+                              ? "bg-gradient-to-r from-[#1c243c] to-[#121626] border-2 border-[#ffd700] shadow-[0_0_20px_rgba(255,215,0,0.3)] text-white"
+                              : pairedAnswer
+                              ? "bg-[#0f1b1a] border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.12)]"
+                              : "bg-[#0c0f18] border-[#c5a059]/30 hover:border-[#c5a059]/70 text-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center border ${
+                                  isSelected
+                                    ? "bg-[#ffd700] text-black border-[#ffd700]"
+                                    : pairedAnswer
+                                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                                    : "bg-[#131722] text-[#ffd700] border-[#c5a059]/40"
+                                }`}
+                              >
+                                {idx + 1}
+                              </span>
+                              <span className="text-sm font-sans font-medium text-white">
+                                {pair.question}
+                              </span>
+                            </div>
+
+                            {pairedAnswer ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono">
+                                <Check className="w-3 h-3" />
+                                <span>Linked</span>
+                              </span>
+                            ) : isSelected ? (
+                              <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-wider animate-pulse">
+                                Pick Answer →
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {pairedAnswer && (
+                            <div className="pl-9 text-xs font-mono text-emerald-300/90 flex items-center justify-between border-t border-emerald-500/20 pt-1.5">
+                              <span className="truncate">→ {pairedAnswer}</span>
+                              <span className="text-[10px] text-slate-400 hover:text-rose-400 underline cursor-pointer">
+                                Break link
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Right Column: Answers */}
+                  <div className="space-y-3">
+                    <div className="text-xs font-cinzel text-amber-400 uppercase tracking-wider font-semibold flex items-center gap-1.5">
+                      <span>Column B: Matching Choices</span>
+                    </div>
+
+                    {shuffledMatchAnswers.map((ansText, ansIdx) => {
+                      const matchedSubQId = Object.keys(matchPairs).find(
+                        (key) => matchPairs[key] === ansText
+                      );
+                      const matchedIndex = (currentQ.pairs || []).findIndex(
+                        (p) => p.id === matchedSubQId
+                      );
+
+                      const isAvailableForSelected = selectedSubQId && !matchedSubQId;
+
+                      return (
+                        <div
+                          key={ansIdx}
+                          onClick={() => handleAnswerClick(ansText)}
+                          className={`w-full p-4 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
+                            matchedSubQId
+                              ? "bg-[#0f1b1a] border-emerald-500/50 text-emerald-200"
+                              : isAvailableForSelected
+                              ? "bg-[#141b2e] border-2 border-[#ffd700]/70 hover:bg-[#1e2742] hover:border-[#ffd700] text-white shadow-[0_0_15px_rgba(255,215,0,0.2)] animate-pulse"
+                              : "bg-[#0c0f18] border-[#c5a059]/30 text-slate-300 hover:border-[#c5a059]/60"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-6 h-6 rounded-md bg-[#131722] border border-[#c5a059]/30 font-mono text-xs flex items-center justify-center text-slate-400">
+                              {String.fromCharCode(65 + ansIdx)}
+                            </span>
+                            <span className="text-sm font-sans">{ansText}</span>
+                          </div>
+
+                          {matchedIndex !== -1 && (
+                            <span className="text-xs px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-mono border border-emerald-500/30">
+                              Matches #{matchedIndex + 1}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
