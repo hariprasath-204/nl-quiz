@@ -49,7 +49,10 @@ export interface QuizResult {
   college?: string;
   totalScore: number;
   perRoundScores: { [roundId: string]: number };
+  startedAt?: string;
   submittedAt: string;
+  durationSeconds?: number;
+  timeTakenFormatted?: string;
   tabSwitchCount?: number;
 }
 

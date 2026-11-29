@@ -55,11 +55,14 @@ export async function GET(req: Request) {
       }
     });
 
-    // Sort by Total Score DESC, then early submission time ASC
+    // Sort by Total Score DESC, then least duration/time taken ASC, then early submission time ASC
     results.sort((a, b) => {
       if (b.totalScore !== a.totalScore) {
         return b.totalScore - a.totalScore;
       }
+      const durA = a.durationSeconds ?? (a.startedAt ? Math.round((new Date(a.submittedAt).getTime() - new Date(a.startedAt).getTime()) / 1000) : 999999);
+      const durB = b.durationSeconds ?? (b.startedAt ? Math.round((new Date(b.submittedAt).getTime() - new Date(b.startedAt).getTime()) / 1000) : 999999);
+      if (durA !== durB) return durA - durB;
       return (
         new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime()
       );

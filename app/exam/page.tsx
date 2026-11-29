@@ -16,6 +16,7 @@ import {
   QuizQuestion,
   QuizUser,
   MatchPair,
+  QuizResult,
 } from "@/lib/quiz-types";
 import { Announcement } from "@/types";
 import { db } from "@/lib/firebase";
@@ -95,6 +96,10 @@ export default function ExamPage() {
 
   // Tab Switch Violation Count
   const [tabSwitchCount, setTabSwitchCount] = useState<number>(0);
+
+  // User Exam Starting Time
+  const [examStartedAt, setExamStartedAt] = useState<string | null>(null);
+  const [finalDurationFormatted, setFinalDurationFormatted] = useState<string | null>(null);
 
   // Fullscreen Gate Protection
   const {
@@ -234,6 +239,14 @@ export default function ExamPage() {
       return;
     }
     setCurrentUser(user);
+
+    // Restore existing startedAt timestamp if previously started
+    const storedStart =
+      sessionStorage.getItem(`exam_started_at_${user.id}`) ||
+      localStorage.getItem(`exam_started_at_${user.id}`);
+    if (storedStart) {
+      setExamStartedAt(storedStart);
+    }
 
     // Check if team already attempted the exam
     if (hasUserSubmitted(user.id)) {
@@ -530,14 +543,35 @@ export default function ExamPage() {
       total += sc;
     });
 
-    const result = {
+    const finishTime = new Date();
+    const finishIso = finishTime.toISOString();
+
+    const storedStart =
+      examStartedAt ||
+      sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+      localStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+      finishIso;
+
+    const startTime = new Date(storedStart);
+    const diffMs = Math.max(0, finishTime.getTime() - startTime.getTime());
+    const durationSeconds = Math.round(diffMs / 1000);
+
+    const mins = Math.floor(durationSeconds / 60);
+    const secs = durationSeconds % 60;
+    const timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
+    setFinalDurationFormatted(timeTakenFormatted);
+
+    const result: QuizResult = {
       id: `res-${currentUser.id}-${Date.now()}`,
       userId: currentUser.id,
       team: currentUser.teamName || currentUser.name,
       college: currentUser.college || "",
       totalScore: Math.round(total * 100) / 100,
       perRoundScores: finalScores,
-      submittedAt: new Date().toISOString(),
+      startedAt: storedStart,
+      submittedAt: finishIso,
+      durationSeconds: durationSeconds,
+      timeTakenFormatted: timeTakenFormatted,
       tabSwitchCount: tabSwitchCount,
     };
 
@@ -575,12 +609,36 @@ export default function ExamPage() {
     } catch (e) {
       console.warn("Fullscreen gateway entry notice:", e);
     }
+
+    if (currentUser?.id) {
+      const existing =
+        sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        localStorage.getItem(`exam_started_at_${currentUser.id}`);
+      if (!existing) {
+        const now = new Date().toISOString();
+        sessionStorage.setItem(`exam_started_at_${currentUser.id}`, now);
+        localStorage.setItem(`exam_started_at_${currentUser.id}`, now);
+        setExamStartedAt(now);
+      }
+    }
+
     setExamStage("round_intro");
   };
 
   // Handler to start current round smoothly without redundant fullscreen calls
   const handleStartRound = useCallback(async () => {
     if (!currentRound) return;
+
+    if (currentUser?.id && !examStartedAt) {
+      const existing =
+        sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        localStorage.getItem(`exam_started_at_${currentUser.id}`);
+      const now = existing || new Date().toISOString();
+      sessionStorage.setItem(`exam_started_at_${currentUser.id}`, now);
+      localStorage.setItem(`exam_started_at_${currentUser.id}`, now);
+      setExamStartedAt(now);
+    }
+
     const questionsForRound = allQuestions.filter(
       (q) => q.roundId === currentRound.id
     );
@@ -589,7 +647,7 @@ export default function ExamPage() {
     setCurrentQuestionIndex(0);
 
     setExamStage("in_question");
-  }, [currentRound, allQuestions]);
+  }, [currentRound, allQuestions, currentUser, examStartedAt]);
 
   // Automatic Round Start Countdown (Runs on round_intro screen)
   useEffect(() => {
@@ -898,6 +956,12 @@ export default function ExamPage() {
               <span className="text-amber-200/80">Event:</span>{" "}
               <span className="text-white font-medium">{quizConfig.eventName}</span>
             </div>
+            {finalDurationFormatted && (
+              <div>
+                <span className="text-amber-200/80">Time Taken:</span>{" "}
+                <span className="text-[#ffd700] font-mono font-bold">{finalDurationFormatted}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

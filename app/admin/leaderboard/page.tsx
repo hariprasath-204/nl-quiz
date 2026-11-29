@@ -11,6 +11,7 @@ import {
   Search,
   FileSpreadsheet,
   Award,
+  Clock,
 } from "lucide-react";
 import { quizConfig } from "@/config/quiz-config";
 import {
@@ -87,7 +88,9 @@ export default function AdminLeaderboardPage() {
       "Round 3",
       "Round 4",
       "Total Score",
-      "Submitted Time",
+      "Starting Time",
+      "Finishing Time",
+      "Time Taken",
       "Tab Switches",
     ];
 
@@ -96,7 +99,24 @@ export default function AdminLeaderboardPage() {
       const r2 = r.perRoundScores?.["round-2"] ?? 0;
       const r3 = r.perRoundScores?.["round-3"] ?? 0;
       const r4 = r.perRoundScores?.["round-4"] ?? 0;
-      const timeStr = new Date(r.submittedAt).toLocaleString();
+      const startStr = r.startedAt ? new Date(r.startedAt).toLocaleString() : "-";
+      const finishStr = new Date(r.submittedAt).toLocaleString();
+
+      let timeTaken = r.timeTakenFormatted;
+      if (!timeTaken) {
+        if (r.durationSeconds !== undefined) {
+          const m = Math.floor(r.durationSeconds / 60);
+          const s = r.durationSeconds % 60;
+          timeTaken = `${m}m ${s.toString().padStart(2, "0")}s`;
+        } else if (r.startedAt) {
+          const diff = Math.max(0, Math.round((new Date(r.submittedAt).getTime() - new Date(r.startedAt).getTime()) / 1000));
+          const m = Math.floor(diff / 60);
+          const s = diff % 60;
+          timeTaken = `${m}m ${s.toString().padStart(2, "0")}s`;
+        } else {
+          timeTaken = "-";
+        }
+      }
       const tabSwitches = r.tabSwitchCount ?? 0;
 
       return [
@@ -109,7 +129,9 @@ export default function AdminLeaderboardPage() {
         r3,
         r4,
         r.totalScore,
-        `"${timeStr}"`,
+        `"${startStr}"`,
+        `"${finishStr}"`,
+        `"${timeTaken}"`,
         tabSwitches,
       ].join(",");
     });
@@ -246,7 +268,7 @@ export default function AdminLeaderboardPage() {
                 <th className="py-3 px-4 text-center">Round 3</th>
                 <th className="py-3 px-4 text-center">Round 4</th>
                 <th className="py-3 px-4 text-right">Total Score</th>
-                <th className="py-3 px-4 text-right">Submitted Time</th>
+                <th className="py-3 px-4 text-center">Time Taken</th>
                 <th className="py-3 px-4 text-center">Tab Switches</th>
               </tr>
             </thead>
@@ -257,6 +279,22 @@ export default function AdminLeaderboardPage() {
                 const r3 = res.perRoundScores?.["round-3"] ?? 0;
                 const r4 = res.perRoundScores?.["round-4"] ?? 0;
                 const tabSwitches = res.tabSwitchCount ?? 0;
+
+                let timeTaken = res.timeTakenFormatted;
+                if (!timeTaken) {
+                  if (res.durationSeconds !== undefined) {
+                    const m = Math.floor(res.durationSeconds / 60);
+                    const s = res.durationSeconds % 60;
+                    timeTaken = `${m}m ${s.toString().padStart(2, "0")}s`;
+                  } else if (res.startedAt) {
+                    const diff = Math.max(0, Math.round((new Date(res.submittedAt).getTime() - new Date(res.startedAt).getTime()) / 1000));
+                    const m = Math.floor(diff / 60);
+                    const s = diff % 60;
+                    timeTaken = `${m}m ${s.toString().padStart(2, "0")}s`;
+                  } else {
+                    timeTaken = new Date(res.submittedAt).toLocaleTimeString();
+                  }
+                }
 
                 return (
                   <tr
@@ -281,8 +319,16 @@ export default function AdminLeaderboardPage() {
                     <td className="py-3 px-4 text-right font-mono font-bold text-[#ffd700] text-sm">
                       {res.totalScore}
                     </td>
-                    <td className="py-3 px-4 text-right text-slate-400 font-mono text-[11px]">
-                      {new Date(res.submittedAt).toLocaleTimeString()}
+                    <td className="py-3 px-4 text-center font-mono">
+                      <div className="font-bold text-[#ffd700] text-xs flex items-center justify-center gap-1">
+                        <Clock className="w-3 h-3 text-[#c5a059]" />
+                        <span>{timeTaken}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-sans mt-0.5">
+                        {res.startedAt
+                          ? `${new Date(res.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} → ${new Date(res.submittedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+                          : `End: ${new Date(res.submittedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-center font-mono">
                       {tabSwitches > 0 ? (

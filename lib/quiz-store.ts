@@ -267,6 +267,9 @@ export async function fetchResultsFromDB(): Promise<QuizResult[]> {
       });
       results.sort((a, b) => {
         if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        const durA = a.durationSeconds ?? (a.startedAt ? Math.round((new Date(a.submittedAt).getTime() - new Date(a.startedAt).getTime()) / 1000) : 999999);
+        const durB = b.durationSeconds ?? (b.startedAt ? Math.round((new Date(b.submittedAt).getTime() - new Date(b.startedAt).getTime()) / 1000) : 999999);
+        if (durA !== durB) return durA - durB;
         return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
       });
       return results;
@@ -296,9 +299,12 @@ export function subscribeRealtimeResults(
           }
         });
 
-        // Sort by total score DESC, then early timestamp ASC
+        // Sort by total score DESC, then least duration/time taken ASC, then early timestamp ASC
         results.sort((a, b) => {
           if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+          const durA = a.durationSeconds ?? (a.startedAt ? Math.round((new Date(a.submittedAt).getTime() - new Date(a.startedAt).getTime()) / 1000) : 999999);
+          const durB = b.durationSeconds ?? (b.startedAt ? Math.round((new Date(b.submittedAt).getTime() - new Date(b.startedAt).getTime()) / 1000) : 999999);
+          if (durA !== durB) return durA - durB;
           return new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
         });
 
