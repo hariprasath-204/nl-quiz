@@ -25,12 +25,23 @@ import {
   Upload,
   RotateCcw,
   CheckCircle2,
+  CheckCircle,
   AlertTriangle,
   X,
   Image as ImageIcon,
   Loader2,
   Database,
   Filter,
+  Sparkles,
+  Check,
+  Layers,
+  Grid,
+  Key,
+  ArrowRight,
+  Shuffle,
+  UploadCloud,
+  FileQuestion,
+  ListOrdered,
 } from "lucide-react";
 
 export default function QuestionsSettingPage() {
@@ -580,307 +591,563 @@ export default function QuestionsSettingPage() {
 
       {/* QUESTION MODAL (ADD / UPDATE) */}
       {questionModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="max-w-2xl w-full bg-[#0c0e15] border-2 border-[#c5a059]/50 rounded-2xl p-6 sm:p-8 space-y-5 my-8 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#c5a059]/30">
-              <h3 className="font-cinzel text-lg font-bold text-[#ffd700]">
-                {isEditing ? "Update Question" : "Add New Question"}
-              </h3>
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="max-w-4xl w-full bg-[#0a0d14] border border-[#ffd700]/30 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.95)] overflow-hidden my-auto flex flex-col max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#c5a059]/30 bg-gradient-to-r from-[#121622] via-[#0c101a] to-[#121622] shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ffd700]/20 to-[#c5a059]/10 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.15)]">
+                  {isEditing ? <Edit3 className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h3 className="font-cinzel text-base sm:text-lg font-bold text-[#ffd700] tracking-wide flex items-center gap-2">
+                    {isEditing ? "Update Question Configuration" : "Add New Question"}
+                    <span className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 uppercase">
+                      {currentFormRoundType.replace("-", " ")}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 font-sans">
+                    {isEditing
+                      ? "Refine challenge prompt, assets, or target answer keys"
+                      : "Configure question prompt, format options, and correct answers"}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setQuestionModalOpen(false)}
-                className="p-1 rounded text-slate-400 hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer border border-white/5"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {/* Error Notification */}
             {formError && (
-              <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-700 text-rose-300 text-xs flex items-center gap-2">
+              <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-950/80 border border-rose-700/80 text-rose-300 text-xs flex items-center gap-2 shadow-lg shrink-0">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
-                <span>{formError}</span>
+                <span className="font-medium">{formError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSaveQuestion} className="space-y-4 text-xs font-sans">
-              <div>
-                <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                  Target Round
-                </label>
-                <select
-                  value={formRoundId}
-                  onChange={(e) => setFormRoundId(e.target.value)}
-                  disabled={isEditing}
-                  className="w-full py-2.5 px-3 rounded-xl cursor-pointer"
-                >
-                  {rounds.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.title} ({r.type.toUpperCase()})
-                    </option>
-                  ))}
-                </select>
+            {/* Scrollable Form Body */}
+            <form onSubmit={handleSaveQuestion} className="flex-1 overflow-y-auto px-6 py-5 space-y-6 text-xs font-sans">
+              {/* TARGET ROUND SELECTOR CARDS */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[#ffd700]" />
+                    <span>Target Examination Round</span>
+                  </label>
+                  {isEditing && (
+                    <span className="text-[10px] text-slate-400 italic">
+                      Round locked during edit mode
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {rounds.map((r, idx) => {
+                    const isSelected = formRoundId === r.id;
+                    const typeIcons: Record<string, any> = {
+                      mcq: FileQuestion,
+                      "letter-hunt": Key,
+                      "picture-link": ImageIcon,
+                      "match-order": ListOrdered,
+                    };
+                    const IconComp = typeIcons[r.type] || HelpCircle;
+
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={isEditing}
+                        onClick={() => {
+                          if (!isEditing) setFormRoundId(r.id);
+                        }}
+                        className={`text-left p-3 rounded-xl border transition-all cursor-pointer relative overflow-hidden ${
+                          isSelected
+                            ? "bg-gradient-to-br from-[#ffd700]/15 via-[#181d2c] to-[#0c101a] border-[#ffd700] ring-1 ring-[#ffd700]/40 shadow-[0_0_20px_rgba(255,215,0,0.12)]"
+                            : isEditing
+                            ? "opacity-40 cursor-not-allowed bg-[#0d111a] border-slate-800"
+                            : "bg-[#0f1422] border-slate-800 hover:border-[#c5a059]/40 hover:bg-[#141a2b]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span
+                            className={`text-[10px] font-cinzel font-bold px-1.5 py-0.5 rounded ${
+                              isSelected ? "bg-[#ffd700] text-black" : "bg-slate-800 text-slate-300"
+                            }`}
+                          >
+                            ROUND 0{idx + 1}
+                          </span>
+                          <IconComp
+                            className={`w-4 h-4 ${isSelected ? "text-[#ffd700]" : "text-slate-500"}`}
+                          />
+                        </div>
+                        <div
+                          className={`font-cinzel text-xs font-bold leading-tight ${
+                            isSelected ? "text-[#ffd700]" : "text-slate-200"
+                          }`}
+                        >
+                          {r.title}
+                        </div>
+                        <div className="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5">
+                          {r.type === "mcq" && "4 Options MCQ"}
+                          {r.type === "letter-hunt" && "Letter Scramble"}
+                          {r.type === "picture-link" && "Clue Gallery"}
+                          {r.type === "match-order" && "Order Pairs"}
+                        </div>
+                        {isSelected && (
+                          <div className="absolute top-0 right-0 w-2 h-2 bg-[#ffd700] rounded-bl-sm" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                  Question Text
-                </label>
+              {/* QUESTION TEXT / PROMPT */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold">
+                    Question Prompt / Challenge Description
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    Supports plain text & question narrative
+                  </span>
+                </div>
                 <textarea
                   rows={3}
                   value={formQuestionText}
                   onChange={(e) => setFormQuestionText(e.target.value)}
-                  placeholder="Enter question text clearly..."
-                  className="w-full py-2 px-3 rounded-xl"
+                  placeholder="Enter the primary question text clearly displayed to all squads..."
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 transition-all shadow-inner leading-relaxed"
                 />
               </div>
 
-              {/* 1. MCQ */}
+              {/* ROUND 1: MCQ */}
               {currentFormRoundType === "mcq" && (
-                <div className="space-y-3 pt-2">
-                  <div className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider">
-                    Options (Select Correct Radio Option)
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-800">
+                    <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#ffd700]" />
+                      <span>Multiple Choice Options (Select 1 Correct Answer)</span>
+                    </span>
+                    <span className="text-[10px] text-emerald-400 font-sans font-medium">
+                      ✓ Option {String.fromCharCode(65 + formMcqCorrect)} currently designated correct
+                    </span>
                   </div>
-                  {formMcqOptions.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="mcqCorrectOption"
-                        checked={formMcqCorrect === idx}
-                        onChange={() => setFormMcqCorrect(idx)}
-                        className="w-4 h-4 accent-[#ffd700] cursor-pointer"
-                      />
-                      <span className="font-cinzel font-bold text-amber-300 w-6">
-                        {String.fromCharCode(65 + idx)}:
-                      </span>
+
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {formMcqOptions.map((opt, idx) => {
+                      const isCorrect = formMcqCorrect === idx;
+                      const letter = String.fromCharCode(65 + idx);
+
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all ${
+                            isCorrect
+                              ? "bg-gradient-to-r from-emerald-950/40 via-[#0e1622] to-emerald-950/20 border-emerald-500/80 shadow-[0_0_20px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/40"
+                              : "bg-[#0d111a] border-slate-800/80 hover:border-slate-700"
+                          }`}
+                        >
+                          {/* Letter Badge */}
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center font-cinzel font-bold text-xs shrink-0 transition-all ${
+                              isCorrect
+                                ? "bg-emerald-500 text-black shadow-[0_0_10px_rgba(16,185,129,0.5)]"
+                                : "bg-[#181f30] text-amber-300 border border-[#c5a059]/30"
+                            }`}
+                          >
+                            {letter}
+                          </div>
+
+                          {/* Option Input */}
+                          <input
+                            type="text"
+                            value={opt}
+                            onChange={(e) => {
+                              const updated = [...formMcqOptions];
+                              updated[idx] = e.target.value;
+                              setFormMcqOptions(updated);
+                            }}
+                            placeholder={`Enter Option ${letter} answer text...`}
+                            className="flex-1 py-2 px-3 rounded-lg bg-[#080a10] border border-slate-700/70 text-slate-100 text-xs placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700] transition-colors"
+                          />
+
+                          {/* Correct Answer Toggle Button */}
+                          <button
+                            type="button"
+                            onClick={() => setFormMcqCorrect(idx)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                              isCorrect
+                                ? "bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold shadow-sm"
+                                : "bg-slate-800/50 hover:bg-slate-700/60 border border-slate-700 text-slate-400 hover:text-slate-200"
+                            }`}
+                          >
+                            {isCorrect ? (
+                              <>
+                                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Correct Answer</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-2.5 h-2.5 rounded-full border border-slate-500" />
+                                <span>Set as Correct</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ROUND 2: LETTER HUNT */}
+              {currentFormRoundType === "letter-hunt" && (
+                <div className="space-y-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-[#ffd700]" />
+                        <span>Target Solution Word (Letters Only)</span>
+                      </label>
                       <input
                         type="text"
-                        value={opt}
-                        onChange={(e) => {
-                          const updated = [...formMcqOptions];
-                          updated[idx] = e.target.value;
-                          setFormMcqOptions(updated);
-                        }}
-                        placeholder={`Option ${String.fromCharCode(65 + idx)} text`}
-                        className="flex-1 py-2 px-3 rounded-xl"
+                        value={formLhAnswer}
+                        onChange={(e) => setFormLhAnswer(e.target.value.toUpperCase())}
+                        placeholder="e.g. REACT"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-600 font-mono uppercase text-sm tracking-widest focus:outline-none focus:border-[#ffd700]"
                       />
+                      <p className="text-[10px] text-slate-400">
+                        Exact word candidates must assemble to score points.
+                      </p>
                     </div>
-                  ))}
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <Shuffle className="w-3.5 h-3.5 text-[#ffd700]" />
+                        <span>Extra Distractor Letters (Noise)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formLhExtra}
+                        onChange={(e) => setFormLhExtra(e.target.value.toUpperCase())}
+                        placeholder="e.g. PYTHNZ"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-600 font-mono uppercase text-sm tracking-widest focus:outline-none focus:border-[#ffd700]"
+                      />
+                      <p className="text-[10px] text-slate-400">
+                        Additional letters mixed into the pool to challenge participants.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Visualizer: Live Tile Preview for Round 2 */}
+                  <div className="p-4 rounded-xl bg-[#080b12] border border-amber-500/20 space-y-3">
+                    <div className="flex items-center justify-between text-[11px] font-cinzel text-amber-300 font-bold uppercase tracking-wider">
+                      <span className="flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+                        Candidate Terminal Live Tile Preview
+                      </span>
+                      <span className="text-slate-400 font-mono text-[10px]">
+                        Word: {formLhAnswer.length} letters | Distractors: {formLhExtra.length} letters
+                      </span>
+                    </div>
+
+                    {formLhAnswer ? (
+                      <div className="space-y-2.5">
+                        <div>
+                          <div className="text-[10px] text-slate-400 mb-1 font-mono uppercase tracking-wider">
+                            Target Solution Word Slots:
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {formLhAnswer.split("").map((ch, i) => (
+                              <div
+                                key={i}
+                                className="w-9 h-9 rounded-lg bg-gradient-to-b from-[#ffd700]/20 to-[#c5a059]/10 border-2 border-[#ffd700] text-[#ffd700] font-cinzel font-black text-sm flex items-center justify-center shadow-[0_0_10px_rgba(255,215,0,0.2)]"
+                              >
+                                {ch}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] text-slate-400 mb-1 font-mono uppercase tracking-wider">
+                            Complete Scrambled Pool Preview:
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(formLhAnswer + formLhExtra).split("").map((ch, i) => (
+                              <div
+                                key={i}
+                                className="w-7 h-7 rounded-md bg-[#161d2d] border border-slate-700 text-slate-300 font-mono font-bold text-xs flex items-center justify-center"
+                              >
+                                {ch}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-slate-500 italic text-xs py-2 text-center">
+                        Type a target answer word above to see real-time 3D tile preview
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {/* 2. Letter Hunt */}
-              {currentFormRoundType === "letter-hunt" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                      Correct Answer (Letters Only)
-                    </label>
-                    <input
-                      type="text"
-                      value={formLhAnswer}
-                      onChange={(e) => setFormLhAnswer(e.target.value.toUpperCase())}
-                      placeholder="e.g. REACT"
-                      className="w-full py-2.5 px-3 rounded-xl font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                      Extra Noise Letters
-                    </label>
-                    <input
-                      type="text"
-                      value={formLhExtra}
-                      onChange={(e) => setFormLhExtra(e.target.value.toUpperCase())}
-                      placeholder="e.g. PYTHNZ"
-                      className="w-full py-2.5 px-3 rounded-xl font-mono uppercase"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* 3. Picture Link */}
+              {/* ROUND 3: PICTURE LINK */}
               {currentFormRoundType === "picture-link" && (
-                <div className="space-y-4 pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold">
-                      Configured Clue Images ({formPlImages.length} attached)
+                <div className="space-y-4 pt-1">
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-800">
+                    <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-[#ffd700]" />
+                      <span>Configured Clue Images ({formPlImages.length} Attached)</span>
                     </span>
-                    <span className="text-xs text-amber-200/80 font-mono">
-                      Custom count: add as many as needed
+                    <span className="text-[10px] text-amber-300/80 font-mono">
+                      Add any custom count (recommended: 2 to 4)
                     </span>
                   </div>
 
-                  {/* Existing Images Gallery */}
-                  <div className="flex flex-wrap gap-3">
-                    {formPlImages.map((imgUrl, idx) => (
-                      <div
-                        key={idx}
-                        className="relative w-28 h-20 rounded-xl overflow-hidden border-2 border-[#c5a059]/40 group bg-[#131722]"
-                      >
-                        <Image
-                          src={imgUrl}
-                          alt="Clue"
-                          fill
-                          unoptimized
-                          className="object-cover"
+                  {/* Clue Gallery & Upload Zone */}
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                      {formPlImages.map((imgUrl, idx) => (
+                        <div
+                          key={idx}
+                          className="relative aspect-[4/3] rounded-xl overflow-hidden border-2 border-[#c5a059]/50 group bg-[#111520] shadow-md"
+                        >
+                          <Image
+                            src={imgUrl}
+                            alt={`Clue ${idx + 1}`}
+                            fill
+                            unoptimized
+                            className="object-cover group-hover:scale-105 transition-transform duration-200"
+                          />
+                          <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[9px] font-cinzel text-[#ffd700] border border-[#ffd700]/30 font-bold">
+                            CLUE 0{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-1.5 right-1.5 p-1 bg-black/80 hover:bg-rose-600 rounded-full text-rose-300 hover:text-white transition-all cursor-pointer shadow-md"
+                            title="Remove image"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+
+                      {/* Upload Card Dropzone */}
+                      <label className="aspect-[4/3] rounded-xl border-2 border-dashed border-[#c5a059]/50 hover:border-[#ffd700] bg-[#0e1320] hover:bg-[#141b2c] flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all group">
+                        {isUploadingImage ? (
+                          <div className="flex flex-col items-center gap-1 text-center p-2">
+                            <Loader2 className="w-5 h-5 text-[#ffd700] animate-spin" />
+                            <span className="text-[10px] text-amber-300 font-cinzel">Uploading...</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="w-8 h-8 rounded-lg bg-amber-500/10 group-hover:bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-[#ffd700] transition-colors">
+                              <UploadCloud className="w-4 h-4" />
+                            </div>
+                            <span className="text-[11px] text-amber-200 font-cinzel font-bold">
+                              + Upload Image
+                            </span>
+                            <span className="text-[9px] text-slate-500">PNG, JPG, WebP</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={isUploadingImage}
+                          onChange={handleImageFileChange}
+                          className="hidden"
                         />
-                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-cinzel text-[#ffd700]">
-                          #{idx + 1}
-                        </span>
+                      </label>
+                    </div>
+
+                    {/* Direct Image URL input row */}
+                    <div className="p-3 rounded-xl bg-[#0e1320] border border-slate-800 space-y-1.5">
+                      <label className="block text-[10px] font-cinzel text-slate-300 uppercase tracking-wider">
+                        Or Add Clue via Direct Web URL or Asset Path:
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={formPlUrlInput}
+                          onChange={(e) => setFormPlUrlInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddImageUrl();
+                            }
+                          }}
+                          placeholder="e.g. https://images.unsplash.com/... or /hp-assets/clue-docker.png"
+                          className="flex-1 py-2 px-3 rounded-lg bg-[#080a10] border border-[#c5a059]/40 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700]"
+                        />
                         <button
                           type="button"
-                          onClick={() => handleRemoveImage(idx)}
-                          className="absolute top-1 right-1 p-1 bg-black/80 rounded-full text-rose-400 hover:text-white transition-colors cursor-pointer"
-                          title="Remove image"
+                          onClick={handleAddImageUrl}
+                          className="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500/20 to-amber-600/20 hover:from-amber-500/30 hover:to-amber-600/30 border border-[#ffd700]/50 text-[#ffd700] text-xs font-cinzel font-bold flex items-center gap-1.5 cursor-pointer transition-all"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add URL</span>
                         </button>
                       </div>
-                    ))}
-
-                    {/* Upload Image Box */}
-                    <label className="w-28 h-20 rounded-xl border-2 border-dashed border-[#c5a059]/40 hover:border-[#ffd700] flex flex-col items-center justify-center gap-1 cursor-pointer bg-[#131722] hover:bg-[#1a2133] transition-all">
-                      {isUploadingImage ? (
-                        <Loader2 className="w-5 h-5 text-[#ffd700] animate-spin" />
-                      ) : (
-                        <>
-                          <ImageIcon className="w-5 h-5 text-amber-300" />
-                          <span className="text-[10px] text-slate-300 font-cinzel font-semibold">+ Upload File</span>
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={isUploadingImage}
-                        onChange={handleImageFileChange}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  {/* Direct Image URL input */}
-                  <div className="p-3 rounded-xl bg-[#131722] border border-[#c5a059]/30 space-y-1.5">
-                    <label className="block text-[10px] font-cinzel text-slate-300 uppercase tracking-wider">
-                      Or Add Image by Direct URL / Local Path
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={formPlUrlInput}
-                        onChange={(e) => setFormPlUrlInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddImageUrl();
-                          }
-                        }}
-                        placeholder="e.g. https://example.com/clue.jpg or /hp-assets/clue.png"
-                        className="flex-1 py-1.5 px-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddImageUrl}
-                        className="px-3.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-[#ffd700] text-xs font-cinzel font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
-                      </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                        Primary Connecting Answer
+                  {/* Answers */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-[#ffd700]" />
+                        <span>Primary Connecting Word</span>
                       </label>
                       <input
                         type="text"
                         value={formPlAnswer}
                         onChange={(e) => setFormPlAnswer(e.target.value.toUpperCase())}
                         placeholder="e.g. DOCKER"
-                        className="w-full py-2 px-3 rounded-xl font-mono uppercase"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-600 font-mono uppercase text-sm tracking-wider focus:outline-none focus:border-[#ffd700]"
                       />
+                      <p className="text-[10px] text-slate-400">
+                        The core concept or technology linking all clue images together.
+                      </p>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                        Alternate Spellings (Comma separated)
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+                        <span>Accepted Synonyms & Alternates</span>
                       </label>
                       <input
                         type="text"
                         value={formPlAlternates}
                         onChange={(e) => setFormPlAlternates(e.target.value.toUpperCase())}
-                        placeholder="e.g. CONTAINER, DOCKER CONTAINER"
-                        className="w-full py-2 px-3 rounded-xl font-mono uppercase"
+                        placeholder="e.g. CONTAINER, DOCKER CONTAINER, CONTAINERS"
+                        className="w-full py-2.5 px-3 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-600 font-mono uppercase text-xs focus:outline-none focus:border-[#ffd700]"
                       />
+                      <p className="text-[10px] text-slate-400">
+                        Comma-separated. Any match grants full points to the squad.
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* 4. Match the Order */}
+              {/* ROUND 4: MATCH THE ORDER */}
               {currentFormRoundType === "match-order" && (
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <label className="block text-[11px] font-cinzel text-amber-300 uppercase tracking-wider mb-1">
-                      Instruction Text
+                <div className="space-y-4 pt-1">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold">
+                      Round 4 Matching Instructions / Directive
                     </label>
                     <input
                       type="text"
                       value={formMatchInstruction}
                       onChange={(e) => setFormMatchInstruction(e.target.value)}
-                      placeholder="e.g. Match each language to its creator:"
-                      className="w-full py-2 px-3 rounded-xl"
+                      placeholder="e.g. Match each programming language with its original creator:"
+                      className="w-full py-2.5 px-3.5 rounded-xl bg-[#0f1422] border border-[#c5a059]/40 text-slate-100 placeholder:text-slate-600 text-xs focus:outline-none focus:border-[#ffd700]"
                     />
                   </div>
 
-                  <div className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider">
-                    4 Pairs of (Sub-question, Correct Answer)
-                  </div>
-
-                  {formMatchPairs.map((pair, idx) => (
-                    <div key={pair.id} className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={pair.question}
-                        onChange={(e) => {
-                          const updated = [...formMatchPairs];
-                          updated[idx].question = e.target.value;
-                          setFormMatchPairs(updated);
-                        }}
-                        placeholder={`Sub-question #${idx + 1}`}
-                        className="py-2 px-3 rounded-xl"
-                      />
-                      <input
-                        type="text"
-                        value={pair.answer}
-                        onChange={(e) => {
-                          const updated = [...formMatchPairs];
-                          updated[idx].answer = e.target.value;
-                          setFormMatchPairs(updated);
-                        }}
-                        placeholder={`Correct Answer #${idx + 1}`}
-                        className="py-2 px-3 rounded-xl"
-                      />
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between pb-1 border-b border-slate-800">
+                      <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold flex items-center gap-1.5">
+                        <ListOrdered className="w-3.5 h-3.5 text-[#ffd700]" />
+                        <span>4 Relational Pairs (Question Item ➔ Correct Target Answer)</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        Candidates will see shuffled choices to match
+                      </span>
                     </div>
-                  ))}
+
+                    {formMatchPairs.map((pair, idx) => (
+                      <div
+                        key={pair.id}
+                        className="p-3 rounded-xl bg-[#0d111a] border border-slate-800 flex flex-col sm:flex-row items-center gap-2.5"
+                      >
+                        {/* Sub-question */}
+                        <div className="flex-1 w-full flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-300 font-cinzel font-bold text-xs flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={pair.question}
+                            onChange={(e) => {
+                              const updated = [...formMatchPairs];
+                              updated[idx].question = e.target.value;
+                              setFormMatchPairs(updated);
+                            }}
+                            placeholder={`Sub-question #${idx + 1} (e.g. Python)`}
+                            className="flex-1 py-2 px-3 rounded-lg bg-[#080a10] border border-slate-700 text-slate-100 text-xs placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700]"
+                          />
+                        </div>
+
+                        {/* Connector Arrow */}
+                        <div className="hidden sm:flex items-center justify-center text-slate-500 shrink-0 px-1">
+                          <ArrowRight className="w-4 h-4 text-[#ffd700]/70" />
+                        </div>
+
+                        {/* Matching Answer */}
+                        <div className="flex-1 w-full flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-cinzel font-bold text-xs flex items-center justify-center shrink-0">
+                            {String.fromCharCode(65 + idx)}
+                          </span>
+                          <input
+                            type="text"
+                            value={pair.answer}
+                            onChange={(e) => {
+                              const updated = [...formMatchPairs];
+                              updated[idx].answer = e.target.value;
+                              setFormMatchPairs(updated);
+                            }}
+                            placeholder={`Target Answer #${idx + 1} (e.g. Guido van Rossum)`}
+                            className="flex-1 py-2 px-3 rounded-lg bg-[#080a10] border border-slate-700 text-slate-100 text-xs placeholder:text-slate-600 focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Form Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#c5a059]/20">
-                <button
-                  type="button"
-                  onClick={() => setQuestionModalOpen(false)}
-                  className="py-2.5 px-5 rounded-xl border border-slate-700 text-slate-300 hover:bg-white/5 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="py-2.5 px-6 rounded-xl font-cinzel font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-[#ffd700] to-[#c5a059] text-black hover:opacity-90 transition-all cursor-pointer shadow-md"
-                >
-                  {isEditing ? "Update Question" : "Add Question"}
-                </button>
+              {/* STICKY FOOTER ACTIONS */}
+              <div className="pt-4 border-t border-[#c5a059]/20 flex items-center justify-between">
+                <span className="text-[11px] text-slate-400 font-sans hidden sm:inline">
+                  All updates reflect instantaneously in candidate terminals upon saving.
+                </span>
+                <div className="flex items-center gap-3 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setQuestionModalOpen(false)}
+                    className="py-2.5 px-5 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white hover:bg-white/5 transition-all cursor-pointer font-medium text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-2.5 px-6 rounded-xl font-cinzel font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-[#ffd700] via-[#f7ce46] to-[#c5a059] text-black hover:opacity-95 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer shadow-[0_0_20px_rgba(255,215,0,0.3)] flex items-center gap-2"
+                  >
+                    {isEditing ? (
+                      <>
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Update Question</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4" />
+                        <span>Add Question</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
