@@ -109,30 +109,6 @@ export default function InstructionsPage() {
   const handleProceed = async () => {
     setIsNavigating(true);
 
-    // Enter Fullscreen directly on user gesture click when finishing rules page
-    try {
-      if (typeof document !== "undefined") {
-        const docEl = document.documentElement as any;
-        const requestFs =
-          docEl.requestFullscreen ||
-          docEl.webkitRequestFullscreen ||
-          docEl.mozRequestFullScreen ||
-          docEl.msRequestFullscreen;
-
-        if (requestFs && !document.fullscreenElement) {
-          await requestFs.call(docEl);
-        }
-
-        // Chromium keyboard lock
-        const nav = navigator as any;
-        if (nav.keyboard && typeof nav.keyboard.lock === "function") {
-          await nav.keyboard.lock().catch(() => { });
-        }
-      }
-    } catch (fsErr) {
-      console.warn("Fullscreen entry on rules proceed:", fsErr);
-    }
-
     try {
       const res = await fetch("/api/exam/status");
       const data = await res.json();

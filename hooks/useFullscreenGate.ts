@@ -41,6 +41,13 @@ if (typeof window !== "undefined" && typeof navigator !== "undefined") {
       };
     } catch (_) {}
   }
+
+  // Permanently suppress browser alerts, confirms, prompts, and popups during exam
+  try {
+    window.alert = () => {};
+    window.confirm = () => true;
+    window.prompt = () => null;
+  } catch (_) {}
 }
 
 export interface UseFullscreenGateOptions {

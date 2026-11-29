@@ -60,8 +60,8 @@ export default function ExamPage() {
   // Active round progression
   const [activeRoundIndex, setActiveRoundIndex] = useState(0);
   const [examStage, setExamStage] = useState<
-    "round_intro" | "in_question" | "round_submitted" | "final_submitted"
-  >("round_intro");
+    "gateway" | "round_intro" | "in_question" | "round_submitted" | "final_submitted"
+  >("gateway");
 
   // Fullscreen Gate Protection
   const {
@@ -71,7 +71,7 @@ export default function ExamPage() {
     releaseAll,
     errorMessage: fsError,
   } = useFullscreenGate({
-    enabled: examStage === "in_question",
+    enabled: examStage === "in_question" || examStage === "round_intro",
     onViolation: (type) => {
       console.warn("Proctor violation event:", type);
     },
@@ -156,7 +156,8 @@ export default function ExamPage() {
   }, [router]);
 
   // ==================== EVENT LIFECYCLE MONITOR ====================
-  // If admin stops the event (END EVENT), immediately redirect candidate to /exam/ended
+  // If admin stops the event (END EVENT), redirect to /exam/ended
+  // If event is not yet live (waiting state), redirect candidate to /exam/waiting
   useEffect(() => {
     let isCancelled = false;
 
@@ -170,6 +171,12 @@ export default function ExamPage() {
           if (data?.event?.status === "ended") {
             releaseAll();
             router.push("/exam/ended");
+          } else if (
+            data?.event?.status === "ready_to_start" ||
+            (data?.event && !data.event.isLive && data.event.status !== "live" && data.event.status !== "paused")
+          ) {
+            releaseAll();
+            router.push("/exam/waiting");
           }
         });
       } catch (_) {}
@@ -185,6 +192,9 @@ export default function ExamPage() {
           if (data.isEnded || data.eventStatus === "ended") {
             releaseAll();
             router.push("/exam/ended");
+          } else if (!data.isLive && !data.isPaused) {
+            releaseAll();
+            router.push("/exam/waiting");
           }
         }
       } catch (_) {}
@@ -375,6 +385,16 @@ export default function ExamPage() {
     };
   }, [examStage, handleSaveAnswer]);
 
+  // Launch into exam from Gateway screen with fullscreen lock
+  const handleGatewayLaunch = async () => {
+    try {
+      await enterFullscreen();
+    } catch (e) {
+      console.warn("Fullscreen gateway entry notice:", e);
+    }
+    setExamStage("round_intro");
+  };
+
   // Handler to start current round with Fullscreen request
   const handleStartRound = useCallback(async () => {
     if (!currentRound) return;
@@ -534,6 +554,94 @@ export default function ExamPage() {
           <p className="text-slate-400 text-sm">
             There are currently no active question rounds scheduled. Please contact the event administrator.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Pre-Exam Gateway Screen (Terminal Access & Fullscreen Enforcer)
+  if (examStage === "gateway") {
+    return (
+      <div className="min-h-screen bg-transparent relative z-10 flex items-center justify-center p-4">
+        <div className="max-w-2xl w-full bg-[#0c0e15]/95 backdrop-blur-md border border-[#c5a059]/40 p-6 sm:p-10 rounded-2xl text-center space-y-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] animate-fadeIn">
+          {/* Header Title */}
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-3xl font-cinzel font-black text-[#ffd700] tracking-wider drop-shadow-[0_0_20px_rgba(255,215,0,0.35)] uppercase">
+              {quizConfig.eventName}
+            </h1>
+            <h2 className="text-lg sm:text-2xl font-cinzel font-extrabold text-[#ffd700] tracking-widest uppercase">
+              TERMINAL ACCESS
+            </h2>
+            <div className="pt-2 text-[11px] sm:text-xs text-amber-200/80 font-sans uppercase tracking-wider space-y-0.5">
+              <div>AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS)</div>
+              <div>DEPARTMENT OF COMPUTER APPLICATIONS (UG AND PG)</div>
+            </div>
+          </div>
+
+          {/* Candidate Team Badge */}
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#131722] border border-[#c5a059]/50 text-xs sm:text-sm font-cinzel">
+            <span className="text-slate-400">TEAM:</span>
+            <span className="text-[#ffd700] font-bold">{currentUser?.id || "T-01"}</span>
+            <span className="text-slate-300">({currentUser?.teamName || currentUser?.name})</span>
+          </div>
+
+          {/* Dual Information Feature Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+            <div className="p-4 rounded-xl bg-[#131722]/90 border border-[#c5a059]/25 space-y-2">
+              <div className="text-xs font-cinzel font-bold text-[#ffd700] flex items-center gap-1.5">
+                <span>✦</span>
+                <span>DUO SQUAD COLLABORATION</span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-300 font-sans leading-relaxed">
+                Both registered teammates must collaborate exclusively on this authorized workstation. Logging into another computer triggers an immediate session lock.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#131722]/90 border border-[#c5a059]/25 space-y-2">
+              <div className="text-xs font-cinzel font-bold text-[#ffd700] flex items-center gap-1.5">
+                <span>✦</span>
+                <span>SERVER-SYNCHRONIZED TIMERS</span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-300 font-sans leading-relaxed">
+                The timer is server-authoritative. Answers are saved automatically when the round timer expires. Advancing between rounds is synchronized.
+              </p>
+            </div>
+          </div>
+
+          {/* Strict Environment Proctoring Card */}
+          <div className="p-4 sm:p-5 rounded-xl bg-amber-500/5 border border-amber-500/30 text-left space-y-3">
+            <div className="flex items-center gap-2 text-xs font-cinzel font-bold text-amber-300">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>STRICT ENVIRONMENT PROCTORING ACTIVE</span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-300 font-sans">
+              Do not switch tabs, apps, or exit fullscreen. Violations are recorded in real-time.
+            </p>
+            <div className="p-3 rounded-lg bg-[#0c0e15] border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-400 gap-1">
+              <div>
+                <span className="text-slate-300 font-medium">Maximum Allowed Violations:</span>{" "}
+                <strong className="text-amber-400">3</strong>
+              </div>
+              <div className="text-amber-200/70 text-[10px] sm:text-[11px]">
+                Exceeding limit flags squad for proctor review &amp; disqualification
+              </div>
+            </div>
+          </div>
+
+          {/* Prominent Action Button: GO TO FULLSCREEN MODE */}
+          <div className="space-y-3 pt-2">
+            <button
+              type="button"
+              onClick={handleGatewayLaunch}
+              className="w-full max-w-md mx-auto py-4 px-8 rounded-xl font-cinzel font-black text-sm sm:text-base tracking-widest uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-95 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-[0_0_30px_rgba(255,215,0,0.35)] flex items-center justify-center gap-3 cursor-pointer"
+            >
+              <Maximize2 className="w-5 h-5 text-black" />
+              <span>GO TO FULLSCREEN MODE</span>
+            </button>
+            <p className="text-[11px] text-slate-400 font-sans">
+              Entering fullscreen enables the secure examination arena and locks unauthorized shortcuts.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -742,31 +850,11 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {/* Team Identity, Fullscreen Toggle & Countdown Timer */}
+        {/* Candidate Identity & Synchronized Timer (Fullscreen toggle removed per specification) */}
         <div className="flex items-center gap-2.5 sm:gap-4">
-          {/* Fullscreen status / toggle button */}
-          <button
-            type="button"
-            onClick={enterFullscreen}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#c5a059]/40 bg-[#131722] text-amber-200 hover:text-[#ffd700] hover:border-[#ffd700] text-xs font-cinzel font-semibold transition-all cursor-pointer"
-            title={isFullscreen ? "Fullscreen Active" : "Click to enter fullscreen"}
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="hidden sm:inline text-[11px]">Fullscreen</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                <span className="hidden sm:inline text-[11px]">Go Fullscreen</span>
-              </>
-            )}
-          </button>
-
-          <div className="hidden sm:block text-right">
-            <div className="text-[11px] text-slate-400 uppercase font-cinzel">Team</div>
-            <div className="text-xs font-semibold text-slate-200 max-w-[140px] truncate">
+          <div className="text-right">
+            <div className="text-[10px] text-slate-400 uppercase font-cinzel">Team</div>
+            <div className="text-xs font-semibold text-amber-200 max-w-[140px] truncate">
               {currentUser?.teamName}
             </div>
           </div>
