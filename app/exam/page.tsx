@@ -1163,17 +1163,6 @@ export default function ExamPage() {
             )}
           </div>
 
-          {/* Quick Header Save Button */}
-          <button
-            type="button"
-            onClick={handleSaveAnswer}
-            className="hidden sm:inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-xl font-cinzel font-bold text-xs uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-90 transition-all shadow-[0_0_15px_rgba(255,215,0,0.25)] cursor-pointer active:scale-95"
-            title="Save answer & advance"
-          >
-            <span>Save</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-
           <div
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-sm sm:text-base font-bold tracking-wider ${
               secondsRemaining <= 10
@@ -1662,18 +1651,9 @@ export default function ExamPage() {
         </div>
       )}
 
-      {/* PERSISTENT STICKY BOTTOM ACTION DOCK (User never has to scroll to find Save button) */}
+      {/* PERSISTENT STICKY BOTTOM ACTION DOCK */}
       <footer className="sticky bottom-0 z-40 bg-[#080a10]/95 backdrop-blur-xl border-t border-[#c5a059]/40 py-3 px-4 sm:px-8 shadow-[0_-10px_35px_rgba(0,0,0,0.85)]">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-[#ffd700] animate-pulse" />
-            <div className="text-xs font-cinzel text-slate-300">
-              <span className="text-[#ffd700] font-bold">Question {currentQuestionIndex + 1}</span>
-              <span className="text-slate-500"> / {roundQuestions.length}</span>
-              <span className="hidden sm:inline text-slate-400 ml-2 font-sans">• {currentRound.title}</span>
-            </div>
-          </div>
-
+        <div className="max-w-4xl mx-auto flex items-center justify-end">
           <button
             type="button"
             onClick={handleSaveAnswer}
