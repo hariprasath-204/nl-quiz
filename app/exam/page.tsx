@@ -155,6 +155,10 @@ export default function ExamPage() {
   const [selectedSubQId, setSelectedSubQId] = useState<string | null>(null);
   const [shuffledMatchAnswers, setShuffledMatchAnswers] = useState<string[]>([]);
 
+  // 2-Second Question Answer Saved Toast
+  const [answerSavedToast, setAnswerSavedToast] = useState<string | null>(null);
+  const saveToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   // ==================== LIVE ADMIN NOTIFICATION BROADCASTS ====================
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState<string[]>([]);
@@ -409,6 +413,13 @@ export default function ExamPage() {
       ...prev,
       [currentRound.id]: (prev[currentRound.id] || 0) + pointsAwarded,
     }));
+
+    // Trigger 2-second "Your answer has been saved" toast
+    if (saveToastTimerRef.current) clearTimeout(saveToastTimerRef.current);
+    setAnswerSavedToast("Your answer has been saved!");
+    saveToastTimerRef.current = setTimeout(() => {
+      setAnswerSavedToast(null);
+    }, 2000);
 
     // Move to next question or end round
     if (currentQuestionIndex + 1 < roundQuestions.length) {
@@ -1640,6 +1651,16 @@ export default function ExamPage() {
         </div>
 
       </main>
+
+      {/* 2-SECOND ANSWER SAVED TOAST */}
+      {answerSavedToast && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-fadeIn">
+          <div className="flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#0a121e]/98 backdrop-blur-md border-2 border-emerald-500/70 text-emerald-300 shadow-[0_0_30px_rgba(16,185,129,0.4)] text-xs font-cinzel font-bold tracking-wider">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{answerSavedToast}</span>
+          </div>
+        </div>
+      )}
 
       {/* PERSISTENT STICKY BOTTOM ACTION DOCK (User never has to scroll to find Save button) */}
       <footer className="sticky bottom-0 z-40 bg-[#080a10]/95 backdrop-blur-xl border-t border-[#c5a059]/40 py-3 px-4 sm:px-8 shadow-[0_-10px_35px_rgba(0,0,0,0.85)]">
