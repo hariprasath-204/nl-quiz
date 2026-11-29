@@ -175,8 +175,11 @@ export default function ExamPage() {
   const [selectedSubQId, setSelectedSubQId] = useState<string | null>(null);
   const [shuffledMatchAnswers, setShuffledMatchAnswers] = useState<string[]>([]);
 
-  // 2-Second Question Answer Saved Toast
-  const [answerSavedToast, setAnswerSavedToast] = useState<string | null>(null);
+  // 2-Second Question Action Toast (Success / Warning)
+  const [actionToast, setActionToast] = useState<{
+    type: "success" | "warning";
+    message: string;
+  } | null>(null);
   const saveToastTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // ==================== LIVE ADMIN NOTIFICATION BROADCASTS ====================
@@ -363,83 +366,121 @@ export default function ExamPage() {
   }, [examStage, currentQuestionIndex, currentQ, currentRound]);
 
   // ==================== QUESTION SAVE & SILENT SCORING ====================
-  const handleSaveAnswer = useCallback(() => {
-    if (!currentQ || !currentRound || !currentUser) return;
+  const handleSaveAnswer = useCallback(
+    (isTimerExpired: boolean = false) => {
+      if (!currentQ || !currentRound || !currentUser) return;
 
-    let pointsAwarded = 0;
-    const roundMarks = currentRound.marksPerQuestion || 1;
+      // Check if user has selected / entered an answer
+      let hasAnswered = false;
+      if (currentQ.type === "mcq") {
+        hasAnswered = selectedMcqOption !== null;
+      } else if (currentQ.type === "letter-hunt") {
+        hasAnswered = letterHuntBoxes.join("").trim().length > 0;
+      } else if (currentQ.type === "picture-link") {
+        hasAnswered = pictureLinkInput.trim().length > 0;
+      } else if (currentQ.type === "match-order") {
+        hasAnswered = Object.keys(matchPairs).length > 0;
+      }
 
-    // 1. Classic MCQ Scoring
-    if (currentQ.type === "mcq") {
-      if (
-        selectedMcqOption !== null &&
-        selectedMcqOption === currentQ.correctOption
-      ) {
-        pointsAwarded = roundMarks;
-      }
-    }
-    // 2. Letter Hunt Scoring
-    else if (currentQ.type === "letter-hunt") {
-      const candidateWord = letterHuntBoxes.join("").toUpperCase().trim();
-      const targetWord = (currentQ.answer || "").toUpperCase().trim();
-      if (candidateWord && candidateWord === targetWord) {
-        pointsAwarded = roundMarks;
-      }
-    }
-    // 3. Picture Link Scoring
-    else if (currentQ.type === "picture-link") {
-      const typed = pictureLinkInput.toUpperCase().trim();
-      const mainAns = (currentQ.answer || "").toUpperCase().trim();
-      const alternates = (currentQ.alternateAnswers || []).map((a) =>
-        a.toUpperCase().trim()
-      );
-      if (typed && (typed === mainAns || alternates.includes(typed))) {
-        pointsAwarded = roundMarks;
-      }
-    }
-    // 4. Match the Order Scoring (Marks per correct pair)
-    else if (currentQ.type === "match-order") {
-      const pairs = currentQ.pairs || [];
-      if (pairs.length > 0) {
-        let correctPairs = 0;
-        pairs.forEach((p) => {
-          if (matchPairs[p.id] === p.answer) {
-            correctPairs++;
-          }
+      // If user clicked manually but did NOT select an answer, show warning toast and block advancing
+      if (!isTimerExpired && !hasAnswered) {
+        if (saveToastTimerRef.current) clearTimeout(saveToastTimerRef.current);
+        setActionToast({
+          type: "warning",
+          message: "Please select an answer to proceed!",
         });
-        pointsAwarded = (correctPairs / pairs.length) * roundMarks;
+        saveToastTimerRef.current = setTimeout(() => {
+          setActionToast(null);
+        }, 2000);
+        return;
       }
-    }
 
-    // Silently accumulate score for this round
-    setPerRoundScores((prev) => ({
-      ...prev,
-      [currentRound.id]: (prev[currentRound.id] || 0) + pointsAwarded,
-    }));
+      let pointsAwarded = 0;
+      const roundMarks = currentRound.marksPerQuestion || 1;
 
-    // Trigger 2-second "Your answer has been saved" toast
-    if (saveToastTimerRef.current) clearTimeout(saveToastTimerRef.current);
-    setAnswerSavedToast("Your answer has been saved!");
-    saveToastTimerRef.current = setTimeout(() => {
-      setAnswerSavedToast(null);
-    }, 2000);
+      // 1. Classic MCQ Scoring
+      if (currentQ.type === "mcq") {
+        if (
+          selectedMcqOption !== null &&
+          selectedMcqOption === currentQ.correctOption
+        ) {
+          pointsAwarded = roundMarks;
+        }
+      }
+      // 2. Letter Hunt Scoring
+      else if (currentQ.type === "letter-hunt") {
+        const candidateWord = letterHuntBoxes.join("").toUpperCase().trim();
+        const targetWord = (currentQ.answer || "").toUpperCase().trim();
+        if (candidateWord && candidateWord === targetWord) {
+          pointsAwarded = roundMarks;
+        }
+      }
+      // 3. Picture Link Scoring
+      else if (currentQ.type === "picture-link") {
+        const typed = pictureLinkInput.toUpperCase().trim();
+        const mainAns = (currentQ.answer || "").toUpperCase().trim();
+        const alternates = (currentQ.alternateAnswers || []).map((a) =>
+          a.toUpperCase().trim()
+        );
+        if (typed && (typed === mainAns || alternates.includes(typed))) {
+          pointsAwarded = roundMarks;
+        }
+      }
+      // 4. Match the Order Scoring (Marks per correct pair)
+      else if (currentQ.type === "match-order") {
+        const pairs = currentQ.pairs || [];
+        if (pairs.length > 0) {
+          let correctPairs = 0;
+          pairs.forEach((p) => {
+            if (matchPairs[p.id] === p.answer) {
+              correctPairs++;
+            }
+          });
+          pointsAwarded = (correctPairs / pairs.length) * roundMarks;
+        }
+      }
 
-    // Move to next question or end round
-    if (currentQuestionIndex + 1 < roundQuestions.length) {
-      setCurrentQuestionIndex((prev) => prev + 1);
-    } else {
-      // Completed current round
-      if (activeRoundIndex + 1 < enabledRoundsWithQuestions.length) {
-        setExamStage("round_submitted");
+      // Silently accumulate score for this round
+      setPerRoundScores((prev) => ({
+        ...prev,
+        [currentRound.id]: (prev[currentRound.id] || 0) + pointsAwarded,
+      }));
+
+      // Trigger 2-second toast message in left top corner under timer
+      if (saveToastTimerRef.current) clearTimeout(saveToastTimerRef.current);
+      if (isTimerExpired) {
+        setActionToast({
+          type: hasAnswered ? "success" : "warning",
+          message: hasAnswered
+            ? "Time's up! Answer saved automatically."
+            : "Time expired! Moving to next question.",
+        });
       } else {
-        // Last round completed -> Submit Exam Silently
-        finishExam({
-          ...perRoundScores,
-          [currentRound.id]: (perRoundScores[currentRound.id] || 0) + pointsAwarded,
+        setActionToast({
+          type: "success",
+          message: "Your answer has been saved!",
         });
       }
-    }
-  }, [
+      saveToastTimerRef.current = setTimeout(() => {
+        setActionToast(null);
+      }, 2000);
+
+      // Move to next question or end round
+      if (currentQuestionIndex + 1 < roundQuestions.length) {
+        setCurrentQuestionIndex((prev) => prev + 1);
+      } else {
+        // Completed current round
+        if (activeRoundIndex + 1 < enabledRoundsWithQuestions.length) {
+          setExamStage("round_submitted");
+        } else {
+          // Last round completed -> Submit Exam Silently
+          finishExam({
+            ...perRoundScores,
+            [currentRound.id]: (perRoundScores[currentRound.id] || 0) + pointsAwarded,
+          });
+        }
+      }
+    }, [
     currentQ,
     currentRound,
     currentUser,
@@ -515,7 +556,7 @@ export default function ExamPage() {
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current!);
-          handleSaveAnswer();
+          handleSaveAnswer(true);
           return 0;
         }
         return prev - 1;
@@ -1604,12 +1645,22 @@ export default function ExamPage() {
 
       </main>
 
-      {/* 2-SECOND ANSWER SAVED TOAST */}
-      {answerSavedToast && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-fadeIn">
-          <div className="flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#0a121e]/98 backdrop-blur-md border-2 border-emerald-500/70 text-emerald-300 shadow-[0_0_30px_rgba(16,185,129,0.4)] text-xs font-cinzel font-bold tracking-wider">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{answerSavedToast}</span>
+      {/* 2-SECOND QUESTION ACTION TOAST (Left Top Corner under timer) */}
+      {actionToast && (
+        <div className="fixed top-16 sm:top-20 left-4 sm:left-8 z-50 pointer-events-none animate-slideDown">
+          <div
+            className={`flex items-center gap-2.5 px-4 sm:px-5 py-2.5 rounded-xl backdrop-blur-md border-2 shadow-2xl text-xs font-cinzel font-bold tracking-wider ${
+              actionToast.type === "success"
+                ? "bg-[#091512]/98 border-emerald-500/80 text-emerald-200 shadow-[0_0_25px_rgba(16,185,129,0.35)]"
+                : "bg-[#181308]/98 border-amber-500/80 text-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.35)]"
+            }`}
+          >
+            {actionToast.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
+            <span>{actionToast.message}</span>
           </div>
         </div>
       )}
@@ -1619,7 +1670,7 @@ export default function ExamPage() {
         <div className="max-w-4xl mx-auto flex items-center justify-end">
           <button
             type="button"
-            onClick={handleSaveAnswer}
+            onClick={() => handleSaveAnswer(false)}
             className="py-3 px-6 sm:px-9 rounded-xl font-cinzel font-black text-xs sm:text-sm tracking-wider uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-95 hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_25px_rgba(255,215,0,0.35)] flex items-center gap-2 cursor-pointer"
           >
             <span>
