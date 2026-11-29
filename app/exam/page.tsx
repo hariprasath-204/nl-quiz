@@ -189,6 +189,7 @@ export default function ExamPage() {
     message: string;
   } | null>(null);
   const saveToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const autoSubmitOnEventEndRef = useRef<() => void>(() => {});
 
   // ==================== LIVE ADMIN NOTIFICATION BROADCASTS ====================
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -296,8 +297,7 @@ export default function ExamPage() {
           if (isCancelled) return;
           const data = snap.data();
           if (data?.event?.status === "ended") {
-            releaseAll();
-            router.push("/exam/ended");
+            autoSubmitOnEventEndRef.current();
           } else if (
             data?.event?.status === "ready_to_start" ||
             (data?.event && !data.event.isLive && data.event.status !== "live" && data.event.status !== "paused")
@@ -323,8 +323,7 @@ export default function ExamPage() {
         if (res.ok) {
           const data = await res.json();
           if (data.isEnded || data.eventStatus === "ended") {
-            releaseAll();
-            router.push("/exam/ended");
+            autoSubmitOnEventEndRef.current();
           } else if (!data.isLive && !data.isPaused) {
             releaseAll();
             router.push("/exam/waiting");
@@ -389,6 +388,60 @@ export default function ExamPage() {
     }
   }, [examStage, currentQuestionIndex, currentQ, currentRound]);
 
+  // ==================== INTERMEDIATE ROUND SAVE & LEADERBOARD SYNC ====================
+  // Automatically persists progress and updates leaderboard at the end of each round
+  const saveRoundProgress = useCallback(
+    (
+      currentScores: { [roundId: string]: number },
+      currentAnswers: CandidateAnswerItem[],
+      completedRounds: number
+    ) => {
+      if (!currentUser) return;
+
+      let total = 0;
+      Object.values(currentScores).forEach((sc) => {
+        total += sc;
+      });
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      const storedStart =
+        examStartedAt ||
+        sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        localStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        nowIso;
+
+      const startTime = new Date(storedStart);
+      const diffMs = Math.max(0, now.getTime() - startTime.getTime());
+      const durationSeconds = Math.round(diffMs / 1000);
+
+      const mins = Math.floor(durationSeconds / 60);
+      const secs = durationSeconds % 60;
+      const timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
+
+      const result: QuizResult = {
+        id: `res-${currentUser.id}`,
+        userId: currentUser.id,
+        team: currentUser.teamName || currentUser.name,
+        college: currentUser.college || "",
+        totalScore: Math.round(total * 100) / 100,
+        perRoundScores: currentScores,
+        startedAt: storedStart,
+        submittedAt: nowIso,
+        durationSeconds: durationSeconds,
+        timeTakenFormatted: timeTakenFormatted,
+        tabSwitchCount: tabSwitchCount,
+        submittedAnswers: currentAnswers || [],
+        isFinalSubmitted: false, // In-progress between rounds
+        completedRoundsCount: completedRounds,
+      };
+
+      addResult(result);
+    },
+    [currentUser, examStartedAt, tabSwitchCount]
+  );
+
   // ==================== FINAL EXAM SUBMISSION HANDLER ====================
   const finishExam = useCallback(
     (
@@ -432,7 +485,7 @@ export default function ExamPage() {
       }
 
       const result: QuizResult = {
-        id: `res-${currentUser.id}-${Date.now()}`,
+        id: `res-${currentUser.id}`,
         userId: currentUser.id,
         team: currentUser.teamName || currentUser.name,
         college: currentUser.college || "",
@@ -444,13 +497,101 @@ export default function ExamPage() {
         timeTakenFormatted: timeTakenFormatted,
         tabSwitchCount: tabSwitchCount,
         submittedAnswers: answersToSave || [],
+        isFinalSubmitted: true,
+        completedRoundsCount: enabledRoundsWithQuestions.length,
       };
 
       addResult(result);
       setExamStage("final_submitted");
     },
-    [currentUser, examStartedAt, candidateAnswers, tabSwitchCount, releaseAll]
+    [
+      currentUser,
+      examStartedAt,
+      candidateAnswers,
+      tabSwitchCount,
+      enabledRoundsWithQuestions.length,
+      releaseAll,
+    ]
   );
+
+  // ==================== ADMIN EVENT-END AUTO-SUBMISSION HANDLER ====================
+  const handleAutoSubmitOnEventEnd = useCallback(() => {
+    // Release fullscreen lock
+    releaseAll();
+
+    // If candidate has already completed, simply redirect to ended page
+    if (examStage === "final_submitted") {
+      router.push("/exam/ended");
+      return;
+    }
+
+    // Auto-submit current exam progress if user is logged in
+    if (currentUser) {
+      let answersToSave = candidateAnswers;
+      if (!answersToSave || answersToSave.length === 0) {
+        try {
+          const cached = sessionStorage.getItem(`exam_candidate_answers_${currentUser.id}`);
+          if (cached) answersToSave = JSON.parse(cached);
+        } catch (_) {}
+      }
+
+      let total = 0;
+      Object.values(perRoundScores).forEach((sc) => {
+        total += sc;
+      });
+
+      const finishTime = new Date();
+      const finishIso = finishTime.toISOString();
+
+      const storedStart =
+        examStartedAt ||
+        sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        localStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        finishIso;
+
+      const startTime = new Date(storedStart);
+      const diffMs = Math.max(0, finishTime.getTime() - startTime.getTime());
+      const durationSeconds = Math.round(diffMs / 1000);
+
+      const mins = Math.floor(durationSeconds / 60);
+      const secs = durationSeconds % 60;
+      const timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
+
+      const result: QuizResult = {
+        id: `res-${currentUser.id}`,
+        userId: currentUser.id,
+        team: currentUser.teamName || currentUser.name,
+        college: currentUser.college || "",
+        totalScore: Math.round(total * 100) / 100,
+        perRoundScores: perRoundScores,
+        startedAt: storedStart,
+        submittedAt: finishIso,
+        durationSeconds: durationSeconds,
+        timeTakenFormatted: timeTakenFormatted,
+        tabSwitchCount: tabSwitchCount,
+        submittedAnswers: answersToSave || [],
+        isFinalSubmitted: true,
+        completedRoundsCount: activeRoundIndex + 1,
+      };
+
+      addResult(result);
+    }
+
+    router.push("/exam/ended");
+  }, [
+    currentUser,
+    candidateAnswers,
+    perRoundScores,
+    examStartedAt,
+    tabSwitchCount,
+    examStage,
+    activeRoundIndex,
+    releaseAll,
+    router,
+  ]);
+
+  // Keep ref updated to latest closure
+  autoSubmitOnEventEndRef.current = handleAutoSubmitOnEventEnd;
 
   // ==================== QUESTION SAVE & SILENT SCORING ====================
   const handleSaveAnswer = useCallback(
@@ -613,6 +754,12 @@ export default function ExamPage() {
       } else {
         // Completed current round
         if (activeRoundIndex + 1 < enabledRoundsWithQuestions.length) {
+          // Immediately trigger auto-submission of round progress & update leaderboard in real-time
+          saveRoundProgress(
+            updatedScores,
+            updatedCandidateAnswers,
+            activeRoundIndex + 1
+          );
           setExamStage("round_submitted");
         } else {
           // Last round completed -> Submit Exam Silently with all question answers
@@ -634,6 +781,7 @@ export default function ExamPage() {
       activeRoundIndex,
       enabledRoundsWithQuestions.length,
       perRoundScores,
+      saveRoundProgress,
       finishExam,
     ]
   );

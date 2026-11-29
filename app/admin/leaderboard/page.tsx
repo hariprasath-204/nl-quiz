@@ -305,8 +305,13 @@ export default function AdminLeaderboardPage() {
                       #{idx + 1}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-white">
-                        {res.team}
+                      <div className="font-semibold text-white flex items-center gap-1.5 flex-wrap">
+                        <span>{res.team}</span>
+                        {res.isFinalSubmitted === false && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                            R{res.completedRoundsCount || 1} Done
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-slate-500 font-mono">
                         ID: {res.userId}

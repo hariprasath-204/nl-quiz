@@ -70,6 +70,8 @@ export interface QuizResult {
   timeTakenFormatted?: string;
   tabSwitchCount?: number;
   submittedAnswers?: CandidateAnswerItem[];
+  isFinalSubmitted?: boolean;
+  completedRoundsCount?: number;
 }
 
 export interface QuizUser {

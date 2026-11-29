@@ -35,7 +35,13 @@ export async function GET(req: Request) {
         where("userId", "==", userId)
       );
       const snap = await getDocs(q);
-      const hasSubmitted = !snap.empty;
+      let hasSubmitted = false;
+      snap.forEach((d) => {
+        const item = d.data() as QuizResult;
+        if (item && item.isFinalSubmitted !== false) {
+          hasSubmitted = true;
+        }
+      });
 
       return NextResponse.json(
         { success: true, hasSubmitted },

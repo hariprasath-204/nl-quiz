@@ -406,9 +406,13 @@ export default function AdminAnswerSubmissionsPage() {
             {filteredDropdownTeams.map((t) => (
               <option key={t.key} value={t.key} className="bg-[#0c0e15] text-slate-200 py-1">
                 {t.hasSubmitted
-                  ? `✓ [SUBMITTED - Score: ${t.result?.totalScore ?? 0} pts] ${t.teamName} ${
-                      t.college ? `(${t.college})` : ""
-                    }`
+                  ? t.result?.isFinalSubmitted === false
+                    ? `⚡ [R${t.result?.completedRoundsCount || 1} SAVED - ${t.result?.totalScore ?? 0} pts] ${t.teamName} ${
+                        t.college ? `(${t.college})` : ""
+                      }`
+                    : `✓ [SUBMITTED - Score: ${t.result?.totalScore ?? 0} pts] ${t.teamName} ${
+                        t.college ? `(${t.college})` : ""
+                      }`
                   : `⏳ [NOT SUBMITTED] ${t.teamName} ${t.college ? `(${t.college})` : ""}`}
               </option>
             ))}
@@ -463,10 +467,17 @@ export default function AdminAnswerSubmissionsPage() {
                   Team Candidate
                 </span>
                 {selectedTeamItem.hasSubmitted ? (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>Completed & Submitted</span>
-                  </span>
+                  selectedResult?.isFinalSubmitted === false ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-blue-500/15 border border-blue-500/40 text-blue-300 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-blue-400" />
+                      <span>Round {selectedResult?.completedRoundsCount || 1} Saved (In-Progress)</span>
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>Completed &amp; Submitted</span>
+                    </span>
+                  )
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center gap-1">
                     <Clock className="w-3 h-3" />

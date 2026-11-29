@@ -369,7 +369,9 @@ export async function addResult(result: QuizResult): Promise<void> {
 export function hasUserSubmitted(userId: string): boolean {
   if (!userId) return false;
   const store = getLocalStore();
-  return store.results.some((r) => r.userId.toLowerCase() === userId.toLowerCase());
+  const res = store.results.find((r) => r.userId.toLowerCase() === userId.toLowerCase());
+  if (!res) return false;
+  return res.isFinalSubmitted !== false;
 }
 
 export async function checkUserSubmittedAsync(userId: string): Promise<boolean> {
@@ -388,7 +390,14 @@ export async function checkUserSubmittedAsync(userId: string): Promise<boolean> 
     try {
       const q = query(collection(db, "quiz_results"), where("userId", "==", userId));
       const snap = await getDocs(q);
-      if (!snap.empty) return true;
+      let submitted = false;
+      snap.forEach((d) => {
+        const item = d.data() as QuizResult;
+        if (item && item.isFinalSubmitted !== false) {
+          submitted = true;
+        }
+      });
+      if (submitted) return true;
     } catch (_) {}
   }
 
