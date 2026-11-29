@@ -161,26 +161,9 @@ export default function ExamPage() {
 
   // ==================== LIVE ADMIN NOTIFICATION BROADCASTS ====================
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState<string[]>([]);
+  const [, setDismissedAnnouncementIds] = useState<string[]>([]);
   const [activeToastAnnouncement, setActiveToastAnnouncement] = useState<Announcement | null>(null);
-  const [showBroadcastDrawer, setShowBroadcastDrawer] = useState<boolean>(false);
   const seenAnnouncementIdsRef = useRef<Set<string>>(new Set());
-
-  // Filter announcements applicable to this candidate team
-  const applicableAnnouncements = useMemo(() => {
-    return announcements.filter((ann) => {
-      if (ann.published === false) return false;
-      if (ann.target === "all" || ann.target === "active") return true;
-      if (ann.target === "specific" && currentUser) {
-        return ann.targetTeamId === currentUser.id || ann.targetTeamName === currentUser.teamName;
-      }
-      return false;
-    });
-  }, [announcements, currentUser]);
-
-  const unreadBroadcastCount = useMemo(() => {
-    return applicableAnnouncements.filter((a) => !dismissedAnnouncementIds.includes(a.id)).length;
-  }, [applicableAnnouncements, dismissedAnnouncementIds]);
 
   const processIncomingAnnouncements = useCallback(
     (rawAnnouncements: Announcement[] | any) => {
@@ -1001,46 +984,46 @@ export default function ExamPage() {
         </div>
       )}
 
-      {/* REAL-TIME FLOATING DIRECTIVE TOAST (when admin sends a live message) */}
+      {/* REAL-TIME FLOATING DIRECTIVE TOAST (top-right under timer) */}
       {activeToastAnnouncement && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92vw] animate-slideDown">
+        <div className="fixed top-16 sm:top-18 right-4 sm:right-8 z-50 max-w-sm w-[92vw] sm:w-[380px] animate-slideDown">
           <div
-            className={`p-4 sm:p-5 rounded-2xl border-2 backdrop-blur-xl shadow-2xl flex items-start gap-3.5 ${
+            className={`p-4 rounded-2xl border-2 backdrop-blur-xl shadow-2xl flex items-start gap-3 ${
               activeToastAnnouncement.priority === "critical"
-                ? "bg-[#180a0e]/95 border-rose-500 text-rose-200 shadow-[0_0_40px_rgba(244,63,94,0.5)]"
+                ? "bg-[#180a0e]/98 border-rose-500 text-rose-200 shadow-[0_0_35px_rgba(244,63,94,0.45)]"
                 : activeToastAnnouncement.priority === "high"
-                ? "bg-[#1a1207]/95 border-amber-500 text-amber-200 shadow-[0_0_40px_rgba(245,158,11,0.45)]"
-                : "bg-[#0a0d14]/95 border-[#ffd700] text-slate-200 shadow-[0_0_35px_rgba(255,215,0,0.4)]"
+                ? "bg-[#1a1207]/98 border-amber-500 text-amber-200 shadow-[0_0_35px_rgba(245,158,11,0.4)]"
+                : "bg-[#0a0d14]/98 border-[#ffd700] text-slate-200 shadow-[0_0_30px_rgba(255,215,0,0.35)]"
             }`}
           >
             <div className="p-2 rounded-xl bg-black/40 border border-current shrink-0 mt-0.5">
               {activeToastAnnouncement.priority === "critical" ? (
-                <Radio className="w-5 h-5 text-rose-400 animate-pulse" />
+                <Radio className="w-4 h-4 text-rose-400 animate-pulse" />
               ) : (
-                <Bell className="w-5 h-5 text-[#ffd700] animate-bounce" />
+                <Bell className="w-4 h-4 text-[#ffd700] animate-bounce" />
               )}
             </div>
 
-            <div className="flex-1 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-cinzel font-black tracking-widest uppercase text-[#ffd700]">
-                  ✦ LIVE ADMIN BROADCAST {activeToastAnnouncement.priority === "critical" ? "• CRITICAL" : ""} ✦
+            <div className="flex-1 space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[9px] font-cinzel font-black tracking-widest uppercase text-[#ffd700] truncate">
+                  ✦ ADMIN DIRECTIVE {activeToastAnnouncement.priority === "critical" ? "• CRITICAL" : ""} ✦
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">
+                <span className="text-[9px] font-mono text-slate-400 shrink-0">
                   {new Date(activeToastAnnouncement.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
               </div>
-              <h3 className="font-cinzel text-sm sm:text-base font-bold text-white">
+              <h3 className="font-cinzel text-xs sm:text-sm font-bold text-white truncate">
                 {activeToastAnnouncement.title}
               </h3>
-              <p className="text-xs sm:text-sm font-sans text-slate-200 leading-relaxed">
+              <p className="text-xs font-sans text-slate-200 leading-relaxed break-words">
                 {activeToastAnnouncement.message}
               </p>
-              <div className="pt-2 flex justify-end">
+              <div className="pt-1.5 flex justify-end">
                 <button
                   type="button"
                   onClick={() => handleDismissAnnouncement(activeToastAnnouncement.id)}
-                  className="px-4 py-1.5 rounded-lg font-cinzel text-xs font-bold bg-[#ffd700] text-black hover:bg-amber-300 transition-all cursor-pointer shadow"
+                  className="px-3 py-1 rounded-lg font-cinzel text-[11px] font-bold bg-[#ffd700] text-black hover:bg-amber-300 transition-all cursor-pointer shadow"
                 >
                   Acknowledge &amp; Dismiss
                 </button>
@@ -1050,10 +1033,10 @@ export default function ExamPage() {
             <button
               type="button"
               onClick={() => handleDismissAnnouncement(activeToastAnnouncement.id)}
-              className="p-1 rounded-full text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-full text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
               title="Close broadcast"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1079,88 +1062,13 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {/* Candidate Identity, Live Broadcast Bell & Synchronized Timer */}
+        {/* Candidate Identity & Synchronized Timer */}
         <div className="flex items-center gap-2.5 sm:gap-4 relative">
           <div className="hidden sm:block text-right">
             <div className="text-[10px] text-slate-400 uppercase font-cinzel">Team</div>
             <div className="text-xs font-semibold text-amber-200 max-w-[140px] truncate">
               {currentUser?.teamName}
             </div>
-          </div>
-
-          {/* Admin Live Broadcast Bell */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowBroadcastDrawer(!showBroadcastDrawer)}
-              className={`relative p-2 rounded-xl border transition-all cursor-pointer ${
-                unreadBroadcastCount > 0
-                  ? "bg-amber-500/20 border-[#ffd700] text-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.3)] animate-pulse"
-                  : "bg-[#131722] border-[#c5a059]/40 text-amber-200 hover:text-[#ffd700] hover:border-[#ffd700]"
-              }`}
-              title="Admin Live Broadcasts"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadBroadcastCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white font-mono text-[9px] font-bold flex items-center justify-center shadow">
-                  {unreadBroadcastCount}
-                </span>
-              )}
-            </button>
-
-            {/* Live Broadcast Drawer Popover */}
-            {showBroadcastDrawer && (
-              <div className="absolute top-12 right-0 w-80 sm:w-96 bg-[#0a0d14]/98 backdrop-blur-xl border-2 border-[#c5a059]/50 rounded-2xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.9)] z-50 space-y-3 animate-fadeIn">
-                <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-2">
-                  <div className="flex items-center gap-2">
-                    <Radio className="w-4 h-4 text-[#ffd700] animate-pulse" />
-                    <span className="text-xs font-cinzel font-bold text-[#ffd700] uppercase tracking-wider">
-                      Admin Broadcast Log
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowBroadcastDrawer(false)}
-                    className="p-1 rounded text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
-                  {applicableAnnouncements.length === 0 ? (
-                    <div className="text-center py-6 text-xs text-slate-500 font-sans">
-                      No active admin announcements yet.
-                    </div>
-                  ) : (
-                    applicableAnnouncements.map((ann) => (
-                      <div
-                        key={ann.id}
-                        className={`p-3 rounded-xl border text-left space-y-1 ${
-                          ann.priority === "critical"
-                            ? "bg-rose-950/40 border-rose-600/60 text-rose-200"
-                            : ann.priority === "high"
-                            ? "bg-amber-950/40 border-amber-600/60 text-amber-200"
-                            : "bg-[#131722] border-[#c5a059]/30 text-slate-200"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-[10px] font-cinzel">
-                          <span className="font-bold text-[#ffd700] uppercase">
-                            {ann.title}
-                          </span>
-                          <span className="text-slate-400 text-[9px]">
-                            {new Date(ann.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                        </div>
-                        <p className="text-xs font-sans leading-relaxed text-slate-300">
-                          {ann.message}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           <div
