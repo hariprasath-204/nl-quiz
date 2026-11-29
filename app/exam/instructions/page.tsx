@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Image from "next/image";
 import { siteConfig, quizConfig } from "@/config/site";
 import {
@@ -241,13 +240,7 @@ export default function InstructionsPage() {
           </span>
         </label>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#c5a059]/20">
-          <Link href="/dashboard">
-            <button className="btn-ww-secondary !py-2.5 !px-5 rounded text-xs font-cinzel">
-              Back to Dashboard
-            </button>
-          </Link>
-
+        <div className="flex items-center justify-end pt-4 border-t border-[#c5a059]/20">
           <button
             type="button"
             disabled={!acknowledged || isNavigating || !isExamGateOpen}

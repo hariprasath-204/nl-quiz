@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import {
@@ -225,13 +224,6 @@ export default function ExamWaitingPage() {
             </div>
           </div>
         )}
-
-        {/* Back Link */}
-        <div className="text-center pt-2">
-          <Link href="/dashboard" className="text-xs text-slate-400 hover:text-[#ffd700] font-sans transition-colors">
-            ← Return to Squad Dashboard
-          </Link>
-        </div>
       </div>
     </div>
   );
