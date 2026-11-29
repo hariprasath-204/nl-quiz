@@ -101,7 +101,7 @@ export default function ExamPage() {
     releaseAll,
     errorMessage: fsError,
   } = useFullscreenGate({
-    enabled: examStage === "in_question" || examStage === "round_intro",
+    enabled: examStage !== "gateway" && examStage !== "final_submitted",
     onViolation: (type) => {
       console.warn("Proctor violation event:", type);
     },
@@ -499,7 +499,7 @@ export default function ExamPage() {
     setExamStage("round_intro");
   };
 
-  // Handler to start current round with Fullscreen request
+  // Handler to start current round smoothly without redundant fullscreen calls
   const handleStartRound = useCallback(async () => {
     if (!currentRound) return;
     const questionsForRound = allQuestions.filter(
@@ -509,13 +509,8 @@ export default function ExamPage() {
     setRoundQuestions(shuffled);
     setCurrentQuestionIndex(0);
 
-    // Request Fullscreen on candidate round launch
-    try {
-      await enterFullscreen();
-    } catch (_) {}
-
     setExamStage("in_question");
-  }, [currentRound, allQuestions, enterFullscreen]);
+  }, [currentRound, allQuestions]);
 
   // Automatic Round Start Countdown (Runs on round_intro screen)
   useEffect(() => {
@@ -537,13 +532,20 @@ export default function ExamPage() {
     return () => clearInterval(timer);
   }, [examStage, currentRound, handleStartRound]);
 
-  // Continue to next round from "Round X submitted" screen
-  const handleContinueNextRound = async () => {
-    try {
-      await enterFullscreen();
-    } catch (_) {}
-    setActiveRoundIndex((prev) => prev + 1);
-    setExamStage("round_intro");
+  // Continue to next round smoothly without any page reload or browser security popups
+  const handleContinueNextRound = () => {
+    const nextIdx = activeRoundIndex + 1;
+    const nextRound = enabledRoundsWithQuestions[nextIdx];
+    if (!nextRound) return;
+
+    const questionsForNextRound = allQuestions.filter(
+      (q) => q.roundId === nextRound.id
+    );
+    const shuffled = shuffleArray(questionsForNextRound);
+    setActiveRoundIndex(nextIdx);
+    setRoundQuestions(shuffled);
+    setCurrentQuestionIndex(0);
+    setExamStage("in_question");
   };
 
   // Letter Hunt Interaction
@@ -825,25 +827,38 @@ export default function ExamPage() {
 
   // Between Rounds Screen: "Round X submitted" with Continue button
   if (examStage === "round_submitted") {
+    const nextRound = enabledRoundsWithQuestions[activeRoundIndex + 1];
     return (
       <div className="min-h-screen bg-transparent relative z-10 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-[#0c0e15]/90 backdrop-blur-md border border-[#c5a059]/40 p-8 rounded-2xl text-center space-y-6 shadow-[0_0_35px_rgba(0,0,0,0.8)]">
+        <div className="max-w-md w-full bg-[#0c0e15]/95 backdrop-blur-md border border-[#c5a059]/40 p-8 rounded-2xl text-center space-y-6 shadow-[0_0_45px_rgba(0,0,0,0.85)] animate-fadeIn">
           <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto">
-            <Sparkles className="w-8 h-8" />
+            <Sparkles className="w-8 h-8 text-[#ffd700]" />
           </div>
           <div className="space-y-1">
+            <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-widest">
+              Section Completed
+            </span>
             <h2 className="font-cinzel text-2xl font-bold text-[#ffd700]">
-              Round {activeRoundIndex + 1} submitted
+              Round {activeRoundIndex + 1} Submitted
             </h2>
-            <p className="text-slate-400 text-xs">
-              Section locked. Prepare for the next round.
+            <p className="text-slate-300 text-xs">
+              Answers locked securely. Proceed to the next round when ready.
             </p>
           </div>
+
+          {nextRound && (
+            <div className="p-3.5 rounded-xl bg-[#131722] border border-[#c5a059]/30 text-xs text-slate-300">
+              <span className="text-slate-400">Upcoming Round:</span>{" "}
+              <strong className="text-[#ffd700]">{nextRound.title}</strong>
+            </div>
+          )}
+
           <button
+            type="button"
             onClick={handleContinueNextRound}
-            className="w-full py-3.5 px-6 rounded-xl font-cinzel font-bold text-sm tracking-wider uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-90 transition-all shadow-[0_0_20px_rgba(255,215,0,0.3)] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-4 px-6 rounded-xl font-cinzel font-black text-sm tracking-widest uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-95 hover:scale-[1.01] active:scale-98 transition-all shadow-[0_0_25px_rgba(255,215,0,0.35)] flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Continue</span>
+            <span>Proceed to Next Round</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>

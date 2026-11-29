@@ -106,6 +106,14 @@ export function useFullscreenGate({
     setIsBlurred(false);
     if (typeof document === "undefined") return false;
 
+    // If already in fullscreen, maintain state smoothly without triggering browser notification popups
+    if (document.fullscreenElement) {
+      setIsFullscreen(true);
+      setIsBlurred(false);
+      setStage(2);
+      return true;
+    }
+
     const docEl = document.documentElement as any;
     const requestFs =
       docEl.requestFullscreen ||
