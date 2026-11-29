@@ -42,6 +42,21 @@ export interface QuizQuestion {
   pairs?: MatchPair[]; // 4 pairs of sub-question & correct answer
 }
 
+export interface CandidateAnswerItem {
+  questionId: string;
+  roundId: string;
+  roundTitle: string;
+  roundType: string;
+  questionText: string;
+  candidateAnswer: string;
+  candidateAnswerRaw?: any;
+  correctAnswer: string;
+  isCorrect: boolean;
+  marksEarned: number;
+  marksPossible: number;
+  answeredAt: string;
+}
+
 export interface QuizResult {
   id: string;
   userId: string;
@@ -54,6 +69,7 @@ export interface QuizResult {
   durationSeconds?: number;
   timeTakenFormatted?: string;
   tabSwitchCount?: number;
+  submittedAnswers?: CandidateAnswerItem[];
 }
 
 export interface QuizUser {

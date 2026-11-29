@@ -154,6 +154,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { label: "Round Setting", href: "/admin/rounds", icon: Layers },
         { label: "Question Setting", href: "/admin/questions", icon: HelpCircle },
         { label: "Timer & Duration Settings", href: "/admin/timer-settings", icon: Clock },
+        { label: "Answer Submissions", href: "/admin/submissions", icon: FileCheck2 },
         { label: "Leaderboard Management", href: "/admin/leaderboard", icon: Trophy },
       ],
     },

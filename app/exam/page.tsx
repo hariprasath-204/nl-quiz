@@ -17,6 +17,7 @@ import {
   QuizUser,
   MatchPair,
   QuizResult,
+  CandidateAnswerItem,
 } from "@/lib/quiz-types";
 import { Announcement } from "@/types";
 import { db } from "@/lib/firebase";
@@ -149,6 +150,8 @@ export default function ExamPage() {
 
   // Silent scoring state (never exposed to candidate)
   const [perRoundScores, setPerRoundScores] = useState<{ [roundId: string]: number }>({});
+  // Question-by-question candidate submitted answers (persisted on final submit for admin audit)
+  const [candidateAnswers, setCandidateAnswers] = useState<CandidateAnswerItem[]>([]);
 
   // Auto-start countdown for round intro
   const [introCountdown, setIntroCountdown] = useState<number>(3);
@@ -247,6 +250,14 @@ export default function ExamPage() {
     if (storedStart) {
       setExamStartedAt(storedStart);
     }
+
+    // Restore cached candidate answers if any
+    try {
+      const storedAnswers = sessionStorage.getItem(`exam_candidate_answers_${user.id}`);
+      if (storedAnswers) {
+        setCandidateAnswers(JSON.parse(storedAnswers));
+      }
+    } catch (_) {}
 
     // Check if team already attempted the exam
     if (hasUserSubmitted(user.id)) {
@@ -378,6 +389,69 @@ export default function ExamPage() {
     }
   }, [examStage, currentQuestionIndex, currentQ, currentRound]);
 
+  // ==================== FINAL EXAM SUBMISSION HANDLER ====================
+  const finishExam = useCallback(
+    (
+      finalScores: { [roundId: string]: number },
+      finalAnswers?: CandidateAnswerItem[]
+    ) => {
+      if (!currentUser) return;
+
+      // Release fullscreen lock upon completion
+      releaseAll();
+
+      let total = 0;
+      Object.values(finalScores).forEach((sc) => {
+        total += sc;
+      });
+
+      const finishTime = new Date();
+      const finishIso = finishTime.toISOString();
+
+      const storedStart =
+        examStartedAt ||
+        sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        localStorage.getItem(`exam_started_at_${currentUser.id}`) ||
+        finishIso;
+
+      const startTime = new Date(storedStart);
+      const diffMs = Math.max(0, finishTime.getTime() - startTime.getTime());
+      const durationSeconds = Math.round(diffMs / 1000);
+
+      const mins = Math.floor(durationSeconds / 60);
+      const secs = durationSeconds % 60;
+      const timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
+      setFinalDurationFormatted(timeTakenFormatted);
+
+      let answersToSave = finalAnswers || candidateAnswers;
+      if (!answersToSave || answersToSave.length === 0) {
+        try {
+          const cached = sessionStorage.getItem(`exam_candidate_answers_${currentUser.id}`);
+          if (cached) answersToSave = JSON.parse(cached);
+        } catch (_) {}
+      }
+
+      const result: QuizResult = {
+        id: `res-${currentUser.id}-${Date.now()}`,
+        userId: currentUser.id,
+        team: currentUser.teamName || currentUser.name,
+        college: currentUser.college || "",
+        totalScore: Math.round(total * 100) / 100,
+        perRoundScores: finalScores,
+        startedAt: storedStart,
+        submittedAt: finishIso,
+        durationSeconds: durationSeconds,
+        timeTakenFormatted: timeTakenFormatted,
+        tabSwitchCount: tabSwitchCount,
+        submittedAnswers: answersToSave || [],
+      };
+
+      addResult(result);
+      setExamStage("final_submitted");
+    },
+    [currentUser, examStartedAt, candidateAnswers, tabSwitchCount, releaseAll]
+  );
+
   // ==================== QUESTION SAVE & SILENT SCORING ====================
   const handleSaveAnswer = useCallback(
     (isTimerExpired: boolean = false) => {
@@ -410,22 +484,37 @@ export default function ExamPage() {
 
       let pointsAwarded = 0;
       const roundMarks = currentRound.marksPerQuestion || 1;
+      let candidateAnswerStr = "(No answer)";
+      let correctAnswerStr = "";
+      let isCorrect = false;
 
       // 1. Classic MCQ Scoring
       if (currentQ.type === "mcq") {
+        if (selectedMcqOption !== null && currentQ.options) {
+          const letter = String.fromCharCode(65 + selectedMcqOption);
+          candidateAnswerStr = `Option ${letter}: ${currentQ.options[selectedMcqOption] || ""}`;
+        }
+        if (currentQ.correctOption !== undefined && currentQ.options) {
+          const letter = String.fromCharCode(65 + currentQ.correctOption);
+          correctAnswerStr = `Option ${letter}: ${currentQ.options[currentQ.correctOption] || ""}`;
+        }
         if (
           selectedMcqOption !== null &&
           selectedMcqOption === currentQ.correctOption
         ) {
           pointsAwarded = roundMarks;
+          isCorrect = true;
         }
       }
       // 2. Letter Hunt Scoring
       else if (currentQ.type === "letter-hunt") {
         const candidateWord = letterHuntBoxes.join("").toUpperCase().trim();
         const targetWord = (currentQ.answer || "").toUpperCase().trim();
+        candidateAnswerStr = candidateWord || "(No answer)";
+        correctAnswerStr = targetWord;
         if (candidateWord && candidateWord === targetWord) {
           pointsAwarded = roundMarks;
+          isCorrect = true;
         }
       }
       // 3. Picture Link Scoring
@@ -435,8 +524,14 @@ export default function ExamPage() {
         const alternates = (currentQ.alternateAnswers || []).map((a) =>
           a.toUpperCase().trim()
         );
+        candidateAnswerStr = pictureLinkInput.trim() || "(No answer)";
+        correctAnswerStr = (currentQ.answer || "").trim();
+        if (currentQ.alternateAnswers && currentQ.alternateAnswers.length > 0) {
+          correctAnswerStr += ` (Alternate: ${currentQ.alternateAnswers.join(", ")})`;
+        }
         if (typed && (typed === mainAns || alternates.includes(typed))) {
           pointsAwarded = roundMarks;
+          isCorrect = true;
         }
       }
       // 4. Match the Order Scoring (Marks per correct pair)
@@ -444,20 +539,54 @@ export default function ExamPage() {
         const pairs = currentQ.pairs || [];
         if (pairs.length > 0) {
           let correctPairs = 0;
+          const userPairsList: string[] = [];
+          const correctPairsList: string[] = [];
           pairs.forEach((p) => {
+            const userAns = matchPairs[p.id] || "(Unmatched)";
+            userPairsList.push(`${p.question} ➔ ${userAns}`);
+            correctPairsList.push(`${p.question} ➔ ${p.answer}`);
             if (matchPairs[p.id] === p.answer) {
               correctPairs++;
             }
           });
           pointsAwarded = (correctPairs / pairs.length) * roundMarks;
+          pointsAwarded = Math.round(pointsAwarded * 100) / 100;
+          candidateAnswerStr = userPairsList.join(" | ");
+          correctAnswerStr = correctPairsList.join(" | ");
+          isCorrect = correctPairs === pairs.length;
         }
       }
 
+      // Record candidate question answer item
+      const answerRecord: CandidateAnswerItem = {
+        questionId: currentQ.id,
+        roundId: currentRound.id,
+        roundTitle: currentRound.title,
+        roundType: currentRound.type,
+        questionText: currentQ.question,
+        candidateAnswer: candidateAnswerStr,
+        correctAnswer: correctAnswerStr,
+        isCorrect: isCorrect,
+        marksEarned: pointsAwarded,
+        marksPossible: roundMarks,
+        answeredAt: new Date().toISOString(),
+      };
+
+      const updatedCandidateAnswers = [...candidateAnswers, answerRecord];
+      setCandidateAnswers(updatedCandidateAnswers);
+      try {
+        sessionStorage.setItem(
+          `exam_candidate_answers_${currentUser.id}`,
+          JSON.stringify(updatedCandidateAnswers)
+        );
+      } catch (_) {}
+
       // Silently accumulate score for this round
-      setPerRoundScores((prev) => ({
-        ...prev,
-        [currentRound.id]: (prev[currentRound.id] || 0) + pointsAwarded,
-      }));
+      const updatedScores = {
+        ...perRoundScores,
+        [currentRound.id]: (perRoundScores[currentRound.id] || 0) + pointsAwarded,
+      };
+      setPerRoundScores(updatedScores);
 
       // Trigger 2-second toast message in left top corner under timer
       if (saveToastTimerRef.current) clearTimeout(saveToastTimerRef.current);
@@ -486,27 +615,28 @@ export default function ExamPage() {
         if (activeRoundIndex + 1 < enabledRoundsWithQuestions.length) {
           setExamStage("round_submitted");
         } else {
-          // Last round completed -> Submit Exam Silently
-          finishExam({
-            ...perRoundScores,
-            [currentRound.id]: (perRoundScores[currentRound.id] || 0) + pointsAwarded,
-          });
+          // Last round completed -> Submit Exam Silently with all question answers
+          finishExam(updatedScores, updatedCandidateAnswers);
         }
       }
-    }, [
-    currentQ,
-    currentRound,
-    currentUser,
-    selectedMcqOption,
-    letterHuntBoxes,
-    pictureLinkInput,
-    matchPairs,
-    currentQuestionIndex,
-    roundQuestions.length,
-    activeRoundIndex,
-    enabledRoundsWithQuestions.length,
-    perRoundScores,
-  ]);
+    },
+    [
+      currentQ,
+      currentRound,
+      currentUser,
+      selectedMcqOption,
+      letterHuntBoxes,
+      pictureLinkInput,
+      matchPairs,
+      candidateAnswers,
+      currentQuestionIndex,
+      roundQuestions.length,
+      activeRoundIndex,
+      enabledRoundsWithQuestions.length,
+      perRoundScores,
+      finishExam,
+    ]
+  );
 
   // Listen for copy-paste events and report to proctoring monitor
   useEffect(() => {
@@ -530,54 +660,6 @@ export default function ExamPage() {
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [currentUser]);
-
-  // Final submission handler
-  const finishExam = (finalScores: { [roundId: string]: number }) => {
-    if (!currentUser) return;
-
-    // Release fullscreen lock upon completion
-    releaseAll();
-
-    let total = 0;
-    Object.values(finalScores).forEach((sc) => {
-      total += sc;
-    });
-
-    const finishTime = new Date();
-    const finishIso = finishTime.toISOString();
-
-    const storedStart =
-      examStartedAt ||
-      sessionStorage.getItem(`exam_started_at_${currentUser.id}`) ||
-      localStorage.getItem(`exam_started_at_${currentUser.id}`) ||
-      finishIso;
-
-    const startTime = new Date(storedStart);
-    const diffMs = Math.max(0, finishTime.getTime() - startTime.getTime());
-    const durationSeconds = Math.round(diffMs / 1000);
-
-    const mins = Math.floor(durationSeconds / 60);
-    const secs = durationSeconds % 60;
-    const timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
-    setFinalDurationFormatted(timeTakenFormatted);
-
-    const result: QuizResult = {
-      id: `res-${currentUser.id}-${Date.now()}`,
-      userId: currentUser.id,
-      team: currentUser.teamName || currentUser.name,
-      college: currentUser.college || "",
-      totalScore: Math.round(total * 100) / 100,
-      perRoundScores: finalScores,
-      startedAt: storedStart,
-      submittedAt: finishIso,
-      durationSeconds: durationSeconds,
-      timeTakenFormatted: timeTakenFormatted,
-      tabSwitchCount: tabSwitchCount,
-    };
-
-    addResult(result);
-    setExamStage("final_submitted");
-  };
 
   // Timer Countdown Effect
   useEffect(() => {
