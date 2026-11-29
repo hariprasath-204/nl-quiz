@@ -17,6 +17,7 @@ import {
   QuizUser,
   MatchPair,
 } from "@/lib/quiz-types";
+import { Announcement } from "@/types";
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useFullscreenGate } from "@/hooks/useFullscreenGate";
@@ -39,7 +40,30 @@ import {
   Eye,
   Check,
   ArrowRightLeft,
+  Bell,
+  Radio,
 } from "lucide-react";
+
+// Web Audio API chime for live admin broadcast alerts
+function playNotificationChime() {
+  try {
+    if (typeof window === "undefined") return;
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (_) {}
+}
 
 // Fisher-Yates shuffle helper
 function shuffleArray<T>(array: T[]): T[] {
@@ -131,6 +155,67 @@ export default function ExamPage() {
   const [selectedSubQId, setSelectedSubQId] = useState<string | null>(null);
   const [shuffledMatchAnswers, setShuffledMatchAnswers] = useState<string[]>([]);
 
+  // ==================== LIVE ADMIN NOTIFICATION BROADCASTS ====================
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState<string[]>([]);
+  const [activeToastAnnouncement, setActiveToastAnnouncement] = useState<Announcement | null>(null);
+  const [showBroadcastDrawer, setShowBroadcastDrawer] = useState<boolean>(false);
+  const seenAnnouncementIdsRef = useRef<Set<string>>(new Set());
+
+  // Filter announcements applicable to this candidate team
+  const applicableAnnouncements = useMemo(() => {
+    return announcements.filter((ann) => {
+      if (ann.published === false) return false;
+      if (ann.target === "all" || ann.target === "active") return true;
+      if (ann.target === "specific" && currentUser) {
+        return ann.targetTeamId === currentUser.id || ann.targetTeamName === currentUser.teamName;
+      }
+      return false;
+    });
+  }, [announcements, currentUser]);
+
+  const unreadBroadcastCount = useMemo(() => {
+    return applicableAnnouncements.filter((a) => !dismissedAnnouncementIds.includes(a.id)).length;
+  }, [applicableAnnouncements, dismissedAnnouncementIds]);
+
+  const processIncomingAnnouncements = useCallback(
+    (rawAnnouncements: Announcement[] | any) => {
+      const list: Announcement[] = Array.isArray(rawAnnouncements)
+        ? (rawAnnouncements as Announcement[])
+        : ((rawAnnouncements ? Object.values(rawAnnouncements) : []) as Announcement[]);
+      setAnnouncements(list);
+
+      const currentTeamId = currentUser?.id;
+      const currentTeamName = currentUser?.teamName;
+
+      const applicable = list.filter((ann) => {
+        if (ann.published === false) return false;
+        if (ann.target === "all" || ann.target === "active") return true;
+        if (ann.target === "specific") {
+          return ann.targetTeamId === currentTeamId || ann.targetTeamName === currentTeamName;
+        }
+        return false;
+      });
+
+      if (applicable.length > 0) {
+        const latest = applicable[0];
+        if (!seenAnnouncementIdsRef.current.has(latest.id)) {
+          seenAnnouncementIdsRef.current.add(latest.id);
+          setActiveToastAnnouncement(latest);
+          playNotificationChime();
+        }
+      }
+    },
+    [currentUser]
+  );
+
+  const handleDismissAnnouncement = (id: string) => {
+    setDismissedAnnouncementIds((prev) => [...prev, id]);
+    if (activeToastAnnouncement?.id === id) {
+      setActiveToastAnnouncement(null);
+    }
+  };
+
   // ==================== INITIALIZATION & AUTH ====================
   useEffect(() => {
     const user = getCurrentUser();
@@ -162,9 +247,10 @@ export default function ExamPage() {
     });
   }, [router]);
 
-  // ==================== EVENT LIFECYCLE MONITOR ====================
+  // ==================== EVENT LIFECYCLE & LIVE BROADCAST MONITOR ====================
   // If admin stops the event (END EVENT), redirect to /exam/ended
   // If event is not yet live (waiting state), redirect candidate to /exam/waiting
+  // Listen for admin live broadcast messages and announcements in real-time
   useEffect(() => {
     let isCancelled = false;
 
@@ -185,6 +271,11 @@ export default function ExamPage() {
             releaseAll();
             router.push("/exam/waiting");
           }
+
+          // Real-time broadcast sync
+          if (data?.announcements) {
+            processIncomingAnnouncements(data.announcements);
+          }
         });
       } catch (_) {}
     }
@@ -193,7 +284,8 @@ export default function ExamPage() {
     const checkStatus = async () => {
       if (isCancelled) return;
       try {
-        const res = await fetch("/api/exam/status", { cache: "no-store" });
+        const teamParam = currentUser?.id ? `?teamId=${encodeURIComponent(currentUser.id)}` : "";
+        const res = await fetch(`/api/exam/status${teamParam}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (data.isEnded || data.eventStatus === "ended") {
@@ -202,6 +294,11 @@ export default function ExamPage() {
           } else if (!data.isLive && !data.isPaused) {
             releaseAll();
             router.push("/exam/waiting");
+          }
+
+          // Polling broadcast sync
+          if (data.announcements) {
+            processIncomingAnnouncements(data.announcements);
           }
         }
       } catch (_) {}
@@ -215,7 +312,7 @@ export default function ExamPage() {
       if (unsubFirestore) unsubFirestore();
       clearInterval(interval);
     };
-  }, [router, releaseAll]);
+  }, [router, releaseAll, currentUser, processIncomingAnnouncements]);
 
   // Setup questions when entering a round
   const currentQ = roundQuestions[currentQuestionIndex];
@@ -877,6 +974,64 @@ export default function ExamPage() {
         </div>
       )}
 
+      {/* REAL-TIME FLOATING DIRECTIVE TOAST (when admin sends a live message) */}
+      {activeToastAnnouncement && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92vw] animate-slideDown">
+          <div
+            className={`p-4 sm:p-5 rounded-2xl border-2 backdrop-blur-xl shadow-2xl flex items-start gap-3.5 ${
+              activeToastAnnouncement.priority === "critical"
+                ? "bg-[#180a0e]/95 border-rose-500 text-rose-200 shadow-[0_0_40px_rgba(244,63,94,0.5)]"
+                : activeToastAnnouncement.priority === "high"
+                ? "bg-[#1a1207]/95 border-amber-500 text-amber-200 shadow-[0_0_40px_rgba(245,158,11,0.45)]"
+                : "bg-[#0a0d14]/95 border-[#ffd700] text-slate-200 shadow-[0_0_35px_rgba(255,215,0,0.4)]"
+            }`}
+          >
+            <div className="p-2 rounded-xl bg-black/40 border border-current shrink-0 mt-0.5">
+              {activeToastAnnouncement.priority === "critical" ? (
+                <Radio className="w-5 h-5 text-rose-400 animate-pulse" />
+              ) : (
+                <Bell className="w-5 h-5 text-[#ffd700] animate-bounce" />
+              )}
+            </div>
+
+            <div className="flex-1 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-cinzel font-black tracking-widest uppercase text-[#ffd700]">
+                  ✦ LIVE ADMIN BROADCAST {activeToastAnnouncement.priority === "critical" ? "• CRITICAL" : ""} ✦
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {new Date(activeToastAnnouncement.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </div>
+              <h3 className="font-cinzel text-sm sm:text-base font-bold text-white">
+                {activeToastAnnouncement.title}
+              </h3>
+              <p className="text-xs sm:text-sm font-sans text-slate-200 leading-relaxed">
+                {activeToastAnnouncement.message}
+              </p>
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleDismissAnnouncement(activeToastAnnouncement.id)}
+                  className="px-4 py-1.5 rounded-lg font-cinzel text-xs font-bold bg-[#ffd700] text-black hover:bg-amber-300 transition-all cursor-pointer shadow"
+                >
+                  Acknowledge &amp; Dismiss
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleDismissAnnouncement(activeToastAnnouncement.id)}
+              className="p-1 rounded-full text-slate-400 hover:text-white transition-colors cursor-pointer"
+              title="Close broadcast"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header: Strictly NO running score */}
       <header className="sticky top-0 z-30 bg-[#0c0e15]/90 backdrop-blur-md border-b border-[#c5a059]/30 px-4 sm:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -897,13 +1052,88 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {/* Candidate Identity & Synchronized Timer (Fullscreen toggle removed per specification) */}
-        <div className="flex items-center gap-2.5 sm:gap-4">
-          <div className="text-right">
+        {/* Candidate Identity, Live Broadcast Bell & Synchronized Timer */}
+        <div className="flex items-center gap-2.5 sm:gap-4 relative">
+          <div className="hidden sm:block text-right">
             <div className="text-[10px] text-slate-400 uppercase font-cinzel">Team</div>
             <div className="text-xs font-semibold text-amber-200 max-w-[140px] truncate">
               {currentUser?.teamName}
             </div>
+          </div>
+
+          {/* Admin Live Broadcast Bell */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowBroadcastDrawer(!showBroadcastDrawer)}
+              className={`relative p-2 rounded-xl border transition-all cursor-pointer ${
+                unreadBroadcastCount > 0
+                  ? "bg-amber-500/20 border-[#ffd700] text-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.3)] animate-pulse"
+                  : "bg-[#131722] border-[#c5a059]/40 text-amber-200 hover:text-[#ffd700] hover:border-[#ffd700]"
+              }`}
+              title="Admin Live Broadcasts"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadBroadcastCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white font-mono text-[9px] font-bold flex items-center justify-center shadow">
+                  {unreadBroadcastCount}
+                </span>
+              )}
+            </button>
+
+            {/* Live Broadcast Drawer Popover */}
+            {showBroadcastDrawer && (
+              <div className="absolute top-12 right-0 w-80 sm:w-96 bg-[#0a0d14]/98 backdrop-blur-xl border-2 border-[#c5a059]/50 rounded-2xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.9)] z-50 space-y-3 animate-fadeIn">
+                <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-[#ffd700] animate-pulse" />
+                    <span className="text-xs font-cinzel font-bold text-[#ffd700] uppercase tracking-wider">
+                      Admin Broadcast Log
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowBroadcastDrawer(false)}
+                    className="p-1 rounded text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
+                  {applicableAnnouncements.length === 0 ? (
+                    <div className="text-center py-6 text-xs text-slate-500 font-sans">
+                      No active admin announcements yet.
+                    </div>
+                  ) : (
+                    applicableAnnouncements.map((ann) => (
+                      <div
+                        key={ann.id}
+                        className={`p-3 rounded-xl border text-left space-y-1 ${
+                          ann.priority === "critical"
+                            ? "bg-rose-950/40 border-rose-600/60 text-rose-200"
+                            : ann.priority === "high"
+                            ? "bg-amber-950/40 border-amber-600/60 text-amber-200"
+                            : "bg-[#131722] border-[#c5a059]/30 text-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[10px] font-cinzel">
+                          <span className="font-bold text-[#ffd700] uppercase">
+                            {ann.title}
+                          </span>
+                          <span className="text-slate-400 text-[9px]">
+                            {new Date(ann.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
+                        <p className="text-xs font-sans leading-relaxed text-slate-300">
+                          {ann.message}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <div
