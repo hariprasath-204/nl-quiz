@@ -618,14 +618,15 @@ export default function ExamPage() {
 
   // Match the Order Interaction
   const handleSubQuestionClick = (subQId: string) => {
-    if (matchPairs[subQId]) {
-      const updated = { ...matchPairs };
-      delete updated[subQId];
-      setMatchPairs(updated);
-      setSelectedSubQId(subQId);
-    } else {
-      setSelectedSubQId(subQId);
-    }
+    setSelectedSubQId((prev) => (prev === subQId ? null : subQId));
+  };
+
+  const handleClearPair = (e: React.MouseEvent, subQId: string) => {
+    e.stopPropagation();
+    const updated = { ...matchPairs };
+    delete updated[subQId];
+    setMatchPairs(updated);
+    if (selectedSubQId === subQId) setSelectedSubQId(null);
   };
 
   const handleAnswerClick = (answerText: string) => {
@@ -1136,6 +1137,17 @@ export default function ExamPage() {
             )}
           </div>
 
+          {/* Quick Header Save Button */}
+          <button
+            type="button"
+            onClick={handleSaveAnswer}
+            className="hidden sm:inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-xl font-cinzel font-bold text-xs uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-90 transition-all shadow-[0_0_15px_rgba(255,215,0,0.25)] cursor-pointer active:scale-95"
+            title="Save answer & advance"
+          >
+            <span>Save</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+
           <div
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-sm sm:text-base font-bold tracking-wider ${
               secondsRemaining <= 10
@@ -1500,57 +1512,63 @@ export default function ExamPage() {
                     {(currentQ.pairs || []).map((pair, idx) => {
                       const isSelected = selectedSubQId === pair.id;
                       const pairedAnswer = matchPairs[pair.id];
+                      const matchedChoiceIdx = pairedAnswer
+                        ? shuffledMatchAnswers.indexOf(pairedAnswer)
+                        : -1;
+                      const matchedChoiceLetter =
+                        matchedChoiceIdx !== -1
+                          ? String.fromCharCode(65 + matchedChoiceIdx)
+                          : "";
 
                       return (
                         <div
                           key={pair.id}
                           onClick={() => handleSubQuestionClick(pair.id)}
-                          className={`w-full p-4 rounded-xl border text-left transition-all flex flex-col gap-2 cursor-pointer ${
+                          className={`w-full p-4 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
                             isSelected
                               ? "bg-gradient-to-r from-[#1c243c] to-[#121626] border-2 border-[#ffd700] shadow-[0_0_20px_rgba(255,215,0,0.3)] text-white"
                               : pairedAnswer
-                              ? "bg-[#0f1b1a] border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.12)]"
+                              ? "bg-[#0f1b1a] border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.12)] hover:border-emerald-400"
                               : "bg-[#0c0f18] border-[#c5a059]/30 hover:border-[#c5a059]/70 text-slate-300"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5">
-                              <span
-                                className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center border ${
-                                  isSelected
-                                    ? "bg-[#ffd700] text-black border-[#ffd700]"
-                                    : pairedAnswer
-                                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                                    : "bg-[#131722] text-[#ffd700] border-[#c5a059]/40"
-                                }`}
-                              >
-                                {idx + 1}
-                              </span>
-                              <span className="text-sm font-sans font-medium text-white">
-                                {pair.question}
-                              </span>
-                            </div>
-
-                            {pairedAnswer ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono">
-                                <Check className="w-3 h-3" />
-                                <span>Linked</span>
-                              </span>
-                            ) : isSelected ? (
-                              <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-wider animate-pulse">
-                                Pick Answer →
-                              </span>
-                            ) : null}
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center border shrink-0 ${
+                                isSelected
+                                  ? "bg-[#ffd700] text-black border-[#ffd700]"
+                                  : pairedAnswer
+                                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                                  : "bg-[#131722] text-[#ffd700] border-[#c5a059]/40"
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                            <span className="text-sm font-sans font-medium text-white">
+                              {pair.question}
+                            </span>
                           </div>
 
-                          {pairedAnswer && (
-                            <div className="pl-9 text-xs font-mono text-emerald-300/90 flex items-center justify-between border-t border-emerald-500/20 pt-1.5">
-                              <span className="truncate">→ {pairedAnswer}</span>
-                              <span className="text-[10px] text-slate-400 hover:text-rose-400 underline cursor-pointer">
-                                Break link
+                          {pairedAnswer ? (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-bold">
+                                <Check className="w-3 h-3" />
+                                <span>Choice [{matchedChoiceLetter}]</span>
                               </span>
+                              <button
+                                type="button"
+                                onClick={(e) => handleClearPair(e, pair.id)}
+                                className="p-1 rounded text-slate-400 hover:text-rose-400 text-[11px] hover:underline"
+                                title="Remove connection"
+                              >
+                                Clear
+                              </button>
                             </div>
-                          )}
+                          ) : isSelected ? (
+                            <span className="text-[10px] font-cinzel text-amber-300 uppercase tracking-wider animate-pulse shrink-0">
+                              Pick Choice →
+                            </span>
+                          ) : null}
                         </div>
                       );
                     })}
@@ -1606,18 +1624,36 @@ export default function ExamPage() {
           )}
         </div>
 
-        {/* BOTTOM ACTION: ONLY "Save answer" button */}
-        <div className="pt-8 border-t border-[#c5a059]/20 mt-8">
+      </main>
+
+      {/* PERSISTENT STICKY BOTTOM ACTION DOCK (User never has to scroll to find Save button) */}
+      <footer className="sticky bottom-0 z-40 bg-[#080a10]/95 backdrop-blur-xl border-t border-[#c5a059]/40 py-3 px-4 sm:px-8 shadow-[0_-10px_35px_rgba(0,0,0,0.85)]">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-[#ffd700] animate-pulse" />
+            <div className="text-xs font-cinzel text-slate-300">
+              <span className="text-[#ffd700] font-bold">Question {currentQuestionIndex + 1}</span>
+              <span className="text-slate-500"> / {roundQuestions.length}</span>
+              <span className="hidden sm:inline text-slate-400 ml-2 font-sans">• {currentRound.title}</span>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={handleSaveAnswer}
-            className="w-full sm:w-auto sm:min-w-[240px] mx-auto py-3.5 px-8 rounded-xl font-cinzel font-bold text-sm tracking-widest uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-95 transition-all shadow-[0_0_20px_rgba(255,215,0,0.3)] flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+            className="py-3 px-6 sm:px-9 rounded-xl font-cinzel font-black text-xs sm:text-sm tracking-wider uppercase bg-gradient-to-r from-[#ffd700] via-[#e7ca7a] to-[#c5a059] text-black hover:opacity-95 hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_25px_rgba(255,215,0,0.35)] flex items-center gap-2 cursor-pointer"
           >
-            <span>Save answer</span>
+            <span>
+              {currentQuestionIndex + 1 === roundQuestions.length
+                ? activeRoundIndex + 1 === enabledRoundsWithQuestions.length
+                  ? "Save & Submit Exam"
+                  : "Save & Complete Round"
+                : "Save & Next Question"}
+            </span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-      </main>
+      </footer>
     </div>
   );
 }
