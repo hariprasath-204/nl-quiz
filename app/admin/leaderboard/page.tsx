@@ -88,6 +88,7 @@ export default function AdminLeaderboardPage() {
       "Round 4",
       "Total Score",
       "Submitted Time",
+      "Tab Switches",
     ];
 
     const rows = results.map((r, idx) => {
@@ -96,6 +97,7 @@ export default function AdminLeaderboardPage() {
       const r3 = r.perRoundScores?.["round-3"] ?? 0;
       const r4 = r.perRoundScores?.["round-4"] ?? 0;
       const timeStr = new Date(r.submittedAt).toLocaleString();
+      const tabSwitches = r.tabSwitchCount ?? 0;
 
       return [
         idx + 1,
@@ -108,6 +110,7 @@ export default function AdminLeaderboardPage() {
         r4,
         r.totalScore,
         `"${timeStr}"`,
+        tabSwitches,
       ].join(",");
     });
 
@@ -244,6 +247,7 @@ export default function AdminLeaderboardPage() {
                 <th className="py-3 px-4 text-center">Round 4</th>
                 <th className="py-3 px-4 text-right">Total Score</th>
                 <th className="py-3 px-4 text-right">Submitted Time</th>
+                <th className="py-3 px-4 text-center">Tab Switches</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 text-slate-300">
@@ -252,6 +256,7 @@ export default function AdminLeaderboardPage() {
                 const r2 = res.perRoundScores?.["round-2"] ?? 0;
                 const r3 = res.perRoundScores?.["round-3"] ?? 0;
                 const r4 = res.perRoundScores?.["round-4"] ?? 0;
+                const tabSwitches = res.tabSwitchCount ?? 0;
 
                 return (
                   <tr
@@ -278,6 +283,16 @@ export default function AdminLeaderboardPage() {
                     </td>
                     <td className="py-3 px-4 text-right text-slate-400 font-mono text-[11px]">
                       {new Date(res.submittedAt).toLocaleTimeString()}
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono">
+                      {tabSwitches > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[11px] font-bold">
+                          <AlertTriangle className="w-3 h-3 text-rose-400" />
+                          <span>{tabSwitches}</span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 text-[11px]">0</span>
+                      )}
                     </td>
                   </tr>
                 );

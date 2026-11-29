@@ -50,6 +50,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
+  const [proctorCounts, setProctorCounts] = useState<{ paste: number; tabSwitch: number }>({ paste: 0, tabSwitch: 0 });
+
+  useEffect(() => {
+    const fetchProctorCounts = async () => {
+      try {
+        const res = await fetch("/api/admin/proctor");
+        const data = await res.json();
+        if (data.success && data.stats) {
+          setProctorCounts({
+            paste: data.stats.totalPastes || 0,
+            tabSwitch: data.stats.totalTabSwitches || 0,
+          });
+        }
+      } catch (_) {}
+    };
+
+    fetchProctorCounts();
+    const interval = setInterval(fetchProctorCounts, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (pathname === "/admin/login") {
@@ -218,6 +238,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const isActive = pathname === item.href;
+                    let countBadge = null;
+                    if (item.href === "/admin/tab-switching" && proctorCounts.tabSwitch > 0) {
+                      countBadge = (
+                        <span className="ml-auto px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-mono font-bold border border-rose-500/40">
+                          {proctorCounts.tabSwitch}
+                        </span>
+                      );
+                    } else if (item.href === "/admin/copy-paste" && proctorCounts.paste > 0) {
+                      countBadge = (
+                        <span className="ml-auto px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold border border-amber-500/40">
+                          {proctorCounts.paste}
+                        </span>
+                      );
+                    }
+
                     return (
                       <Link
                         key={item.href}
@@ -229,6 +264,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0 text-[#ffd700]" />
                         <span className="truncate">{item.label}</span>
+                        {countBadge}
                       </Link>
                     );
                   })}

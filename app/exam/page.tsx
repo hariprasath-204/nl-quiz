@@ -93,6 +93,9 @@ export default function ExamPage() {
     "gateway" | "round_intro" | "in_question" | "round_submitted" | "final_submitted"
   >("gateway");
 
+  // Tab Switch Violation Count
+  const [tabSwitchCount, setTabSwitchCount] = useState<number>(0);
+
   // Fullscreen Gate Protection
   const {
     isFullscreen,
@@ -104,6 +107,23 @@ export default function ExamPage() {
     enabled: examStage !== "gateway" && examStage !== "final_submitted",
     onViolation: (type) => {
       console.warn("Proctor violation event:", type);
+      setTabSwitchCount((prev) => {
+        const next = prev + 1;
+        if (currentUser) {
+          fetch("/api/exam/proctor", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "tab_switch",
+              teamId: currentUser.id,
+              teamName: currentUser.teamName,
+              eventType: type === "fullscreen_exit" ? "fullscreen_exit" : "tab_blur",
+              durationAwaySeconds: 1,
+            }),
+          }).catch((e) => console.warn("Proctor tab switch report failed:", e));
+        }
+        return next;
+      });
     },
   });
 
@@ -434,6 +454,29 @@ export default function ExamPage() {
     perRoundScores,
   ]);
 
+  // Listen for copy-paste events and report to proctoring monitor
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (!currentUser) return;
+      const text = e.clipboardData?.getData("text") || "";
+      fetch("/api/exam/proctor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "paste",
+          teamId: currentUser.id,
+          teamName: currentUser.teamName,
+          pastedText: text.slice(0, 150),
+          linesCount: text.split("\n").length,
+          charCount: text.length,
+        }),
+      }).catch((e) => console.warn("Proctor paste report failed:", e));
+    };
+
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [currentUser]);
+
   // Final submission handler
   const finishExam = (finalScores: { [roundId: string]: number }) => {
     if (!currentUser) return;
@@ -454,6 +497,7 @@ export default function ExamPage() {
       totalScore: Math.round(total * 100) / 100,
       perRoundScores: finalScores,
       submittedAt: new Date().toISOString(),
+      tabSwitchCount: tabSwitchCount,
     };
 
     addResult(result);
@@ -972,6 +1016,17 @@ export default function ExamPage() {
             </p>
             {fsError && (
               <p className="text-rose-400 text-xs font-mono">{fsError}</p>
+            )}
+            {tabSwitchCount > 0 && (
+              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs flex items-center justify-between font-mono">
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Tab-Switch Violations Recorded:</span>
+                </span>
+                <span className="font-bold text-sm text-rose-400 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/30">
+                  {tabSwitchCount}
+                </span>
+              </div>
             )}
             <button
               type="button"

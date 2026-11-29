@@ -50,6 +50,7 @@ export interface QuizResult {
   totalScore: number;
   perRoundScores: { [roundId: string]: number };
   submittedAt: string;
+  tabSwitchCount?: number;
 }
 
 export interface QuizUser {
