@@ -226,15 +226,15 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/admin/testcase-results"
+              href="/admin/submissions"
               className="p-5 ww-card hover:border-[#ffd700] transition-colors flex items-center justify-between"
             >
               <div>
                 <h4 className="font-cinzel text-sm font-bold text-white flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-[#ffd700]" /> Test Case &amp; Code Results
+                  <FileCheck2 className="w-4 h-4 text-[#ffd700]" /> Answer Submissions Audit
                 </h4>
                 <p className="text-xs text-slate-400 mt-1 font-sans">
-                  Inspect execution stdout, stderr, execution times, and memory limits.
+                  Inspect candidate submitted answers, correct solutions, and scores per team.
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-[#ffd700]" />
@@ -483,56 +483,53 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* OnlineCompiler Execution Engine Queue */}
+            {/* Quiz Platform & Proctoring Engine Status */}
             <div className="p-6 ww-card space-y-4 md:col-span-2">
               <div className="flex items-center justify-between">
                 <h3 className="font-cinzel text-sm font-bold text-[#ffd700] uppercase tracking-wider flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-[#ffd700]" /> OnlineCompiler.io Execution Queue
+                  <ShieldCheck className="w-4 h-4 text-[#ffd700]" /> Quiz Platform &amp; Proctoring Engine
                 </h3>
-                <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                  Provider: {health.compilerStatus?.toUpperCase() || "ONLINE"}
+                <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+                  <span>Real-Time Stream Active</span>
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30">
-                  <span className="text-slate-400 block text-[11px] font-cinzel">Total Runs</span>
+                  <span className="text-slate-400 block text-[11px] font-cinzel">Submitted Teams</span>
                   <span className="text-lg font-bold text-white font-mono">
-                    {qm.totalRequests || 0}
+                    {data?.submittedTeams || 0}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30">
-                  <span className="text-slate-400 block text-[11px] font-cinzel">
-                    Active Executions
-                  </span>
+                  <span className="text-slate-400 block text-[11px] font-cinzel">Active In-Exam</span>
                   <span className="text-lg font-bold text-[#ffd700] font-mono">
-                    {qm.activeExecutions || 0} / 6
+                    {data?.codingTeams || 0}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30">
-                  <span className="text-slate-400 block text-[11px] font-cinzel">
-                    Avg Queue Wait
-                  </span>
-                  <span className="text-lg font-bold text-white font-mono">
-                    {qm.avgQueueWaitMs || 0}ms
+                  <span className="text-slate-400 block text-[11px] font-cinzel">Tab Switch Alerts</span>
+                  <span className="text-lg font-bold text-amber-300 font-mono">
+                    {data?.tabSwitchLogs || 0}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30">
-                  <span className="text-slate-400 block text-[11px] font-cinzel">Avg Exec Time</span>
-                  <span className="text-lg font-bold text-white font-mono">
-                    {qm.avgExecutionTimeMs || 0}ms
+                  <span className="text-slate-400 block text-[11px] font-cinzel">Copy-Paste Logs</span>
+                  <span className="text-lg font-bold text-rose-400 font-mono">
+                    {data?.copyPasteLogs || 0}
                   </span>
                 </div>
               </div>
 
               <div className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/25 text-[11px] text-slate-400 flex items-center justify-between font-sans">
                 <span>
-                  Official Engine: <code className="text-[#ffd700]">api.onlinecompiler.io</code>
+                  Real-time Database: <code className="text-[#ffd700]">Firebase Firestore</code>
                 </span>
-                <span className="text-emerald-400">Verified C++ (GCC 15) &amp; Java (OpenJDK 25)</span>
+                <span className="text-emerald-400">4 Competition Rounds Live &amp; Synchronized</span>
               </div>
             </div>
           </div>

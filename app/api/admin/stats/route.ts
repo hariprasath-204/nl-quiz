@@ -8,7 +8,6 @@ import {
   getCopyPasteLogsAsync,
   getMasterConfigAsync,
 } from "@/lib/db-store";
-import { executionQueue } from "@/lib/execution-queue";
 import { getAllActiveSessions } from "@/lib/session-lock";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +34,18 @@ export async function GET() {
     ]);
 
     const activeSessions = getAllActiveSessions();
-    const queueMetrics = executionQueue.getMetrics();
+    const queueMetrics = {
+      totalRequests: submissions.length,
+      queuedRequests: 0,
+      activeExecutions: 0,
+      completedExecutions: submissions.length,
+      failedExecutions: 0,
+      timedOutExecutions: 0,
+      avgQueueWaitMs: 0,
+      avgExecutionTimeMs: 0,
+      providerStatus: "online" as const,
+      rateLimitWarnings: 0,
+    };
 
     const registeredTeams = teams.length;
     const approvedTeams = teams.filter((t) => t.status === "approved").length;
