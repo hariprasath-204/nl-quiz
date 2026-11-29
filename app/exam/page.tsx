@@ -1090,11 +1090,21 @@ export default function ExamPage() {
                   </span>
                 </div>
 
-                {/* Gallery of Clue Images with Glowing Connectors */}
-                <div className="flex flex-col md:flex-row items-center justify-center gap-4 sm:gap-6 py-2">
+                {/* Gallery of Clue Images with Glowing Connectors (Adapts to any custom count of images) */}
+                <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-2">
                   {(currentQ.images || []).map((imgUrl, imgIdx) => (
                     <React.Fragment key={imgIdx}>
-                      <div className="group relative w-full max-w-[280px] h-48 sm:h-56 rounded-2xl overflow-hidden border-2 border-[#c5a059]/50 bg-[#0d1019] shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.3)] transition-all">
+                      <div
+                        className={`group relative rounded-2xl overflow-hidden border-2 border-[#c5a059]/50 bg-[#0d1019] shadow-[0_10px_30px_rgba(0,0,0,0.8)] hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.3)] transition-all ${
+                          (currentQ.images?.length || 1) === 1
+                            ? "w-full max-w-md h-56 sm:h-68"
+                            : (currentQ.images?.length || 2) === 2
+                            ? "w-full max-w-[280px] h-48 sm:h-56"
+                            : (currentQ.images?.length || 3) === 3
+                            ? "w-full max-w-[230px] h-40 sm:h-48"
+                            : "w-full max-w-[190px] h-36 sm:h-44"
+                        }`}
+                      >
                         {/* Clue Index Badge */}
                         <div className="absolute top-2.5 left-2.5 z-10 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-[#c5a059]/40 text-[10px] font-cinzel text-[#ffd700] font-bold">
                           CLUE 0{imgIdx + 1}

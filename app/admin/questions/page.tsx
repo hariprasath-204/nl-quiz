@@ -60,6 +60,7 @@ export default function QuestionsSettingPage() {
 
   // Picture Link
   const [formPlImages, setFormPlImages] = useState<string[]>([]);
+  const [formPlUrlInput, setFormPlUrlInput] = useState<string>("");
   const [formPlAnswer, setFormPlAnswer] = useState<string>("");
   const [formPlAlternates, setFormPlAlternates] = useState<string>("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -114,6 +115,7 @@ export default function QuestionsSettingPage() {
     setFormLhAnswer("");
     setFormLhExtra("");
     setFormPlImages([]);
+    setFormPlUrlInput("");
     setFormPlAnswer("");
     setFormPlAlternates("");
     setFormMatchInstruction("Match the items on the left to their corresponding answers on the right.");
@@ -141,6 +143,7 @@ export default function QuestionsSettingPage() {
       setFormLhExtra(q.extraLetters || "");
     } else if (q.type === "picture-link") {
       setFormPlImages(q.images ? [...q.images] : []);
+      setFormPlUrlInput("");
       setFormPlAnswer(q.answer || "");
       setFormPlAlternates((q.alternateAnswers || []).join(", "));
     } else if (q.type === "match-order") {
@@ -160,13 +163,13 @@ export default function QuestionsSettingPage() {
     setQuestionModalOpen(true);
   };
 
-  // Picture Link Cloudinary Upload
+  // Picture Link Image Handling (Custom number of images supported)
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    if (formPlImages.length >= 3) {
-      setFormError("Maximum 3 images allowed for Picture Link.");
+    if (formPlImages.length >= 10) {
+      setFormError("Maximum 10 images allowed for Picture Link.");
       return;
     }
 
@@ -183,6 +186,18 @@ export default function QuestionsSettingPage() {
       setIsUploadingImage(false);
       if (e.target) e.target.value = "";
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const url = formPlUrlInput.trim();
+    if (!url) return;
+    if (formPlImages.length >= 10) {
+      setFormError("Maximum 10 images allowed for Picture Link.");
+      return;
+    }
+    setFormPlImages((prev) => [...prev, url]);
+    setFormPlUrlInput("");
+    setFormError(null);
   };
 
   const handleRemoveImage = (index: number) => {
@@ -234,8 +249,8 @@ export default function QuestionsSettingPage() {
       newQ.answer = cleanAns;
       newQ.extraLetters = cleanExtra;
     } else if (qType === "picture-link") {
-      if (formPlImages.length < 2 || formPlImages.length > 3) {
-        setFormError("Picture Link requires 2 or 3 images.");
+      if (formPlImages.length < 1) {
+        setFormError("Picture Link requires at least 1 image.");
         return;
       }
       const cleanAns = formPlAnswer.trim().toUpperCase();
@@ -685,19 +700,22 @@ export default function QuestionsSettingPage() {
 
               {/* 3. Picture Link */}
               {currentFormRoundType === "picture-link" && (
-                <div className="space-y-3 pt-2">
+                <div className="space-y-4 pt-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider">
-                      Upload 2 or 3 Images (Auto-resized max 480px, Cloudinary)
+                    <span className="text-[11px] font-cinzel text-amber-300 uppercase tracking-wider font-bold">
+                      Configured Clue Images ({formPlImages.length} attached)
                     </span>
-                    <span className="text-slate-400">{formPlImages.length} / 3 images</span>
+                    <span className="text-xs text-amber-200/80 font-mono">
+                      Custom count: add as many as needed
+                    </span>
                   </div>
 
+                  {/* Existing Images Gallery */}
                   <div className="flex flex-wrap gap-3">
                     {formPlImages.map((imgUrl, idx) => (
                       <div
                         key={idx}
-                        className="relative w-28 h-20 rounded-xl overflow-hidden border border-[#c5a059]/40 group"
+                        className="relative w-28 h-20 rounded-xl overflow-hidden border-2 border-[#c5a059]/40 group bg-[#131722]"
                       >
                         <Image
                           src={imgUrl}
@@ -706,35 +724,68 @@ export default function QuestionsSettingPage() {
                           unoptimized
                           className="object-cover"
                         />
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-cinzel text-[#ffd700]">
+                          #{idx + 1}
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
-                          className="absolute top-1 right-1 p-1 bg-black/80 rounded-full text-rose-400 hover:text-white"
+                          className="absolute top-1 right-1 p-1 bg-black/80 rounded-full text-rose-400 hover:text-white transition-colors cursor-pointer"
+                          title="Remove image"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ))}
 
-                    {formPlImages.length < 3 && (
-                      <label className="w-28 h-20 rounded-xl border-2 border-dashed border-[#c5a059]/40 hover:border-[#ffd700] flex flex-col items-center justify-center gap-1 cursor-pointer bg-[#131722]">
-                        {isUploadingImage ? (
-                          <Loader2 className="w-5 h-5 text-[#ffd700] animate-spin" />
-                        ) : (
-                          <>
-                            <ImageIcon className="w-5 h-5 text-amber-300" />
-                            <span className="text-[10px] text-slate-400 font-cinzel">Upload</span>
-                          </>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          disabled={isUploadingImage}
-                          onChange={handleImageFileChange}
-                          className="hidden"
-                        />
-                      </label>
-                    )}
+                    {/* Upload Image Box */}
+                    <label className="w-28 h-20 rounded-xl border-2 border-dashed border-[#c5a059]/40 hover:border-[#ffd700] flex flex-col items-center justify-center gap-1 cursor-pointer bg-[#131722] hover:bg-[#1a2133] transition-all">
+                      {isUploadingImage ? (
+                        <Loader2 className="w-5 h-5 text-[#ffd700] animate-spin" />
+                      ) : (
+                        <>
+                          <ImageIcon className="w-5 h-5 text-amber-300" />
+                          <span className="text-[10px] text-slate-300 font-cinzel font-semibold">+ Upload File</span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isUploadingImage}
+                        onChange={handleImageFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Direct Image URL input */}
+                  <div className="p-3 rounded-xl bg-[#131722] border border-[#c5a059]/30 space-y-1.5">
+                    <label className="block text-[10px] font-cinzel text-slate-300 uppercase tracking-wider">
+                      Or Add Image by Direct URL / Local Path
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={formPlUrlInput}
+                        onChange={(e) => setFormPlUrlInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddImageUrl();
+                          }
+                        }}
+                        placeholder="e.g. https://example.com/clue.jpg or /hp-assets/clue.png"
+                        className="flex-1 py-1.5 px-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddImageUrl}
+                        className="px-3.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-[#ffd700] text-xs font-cinzel font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
