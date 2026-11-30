@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { siteConfig, quizConfig } from "@/config/site";
 import {
   Users,
@@ -48,8 +47,8 @@ export default function InstructionsPage() {
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
-  const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
-  const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
+  const [rulesBadge, setRulesBadge] = useState("✦ CODE OF CONDUCT & PROTOCOLS ✦");
+  const [rulesTitle, setRulesTitle] = useState("Rules & Protocols");
   const [eventName, setEventName] = useState(quizConfig.eventName);
   const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
   const [isLoadingRules, setIsLoadingRules] = useState<boolean>(true);
@@ -84,8 +83,14 @@ export default function InstructionsPage() {
       .then((data) => {
         if (data.success && data.config?.general) {
           const g = data.config.general;
-          if (g.rulesBadge) setRulesBadge(g.rulesBadge);
-          if (g.rulesTitle) setRulesTitle(g.rulesTitle);
+          if (g.rulesBadge) {
+            const cleanBadge = g.rulesBadge.replace(/examination decrees & protocols/gi, "CODE OF CONDUCT & PROTOCOLS");
+            setRulesBadge(cleanBadge.startsWith("✦") ? cleanBadge : `✦ ${cleanBadge} ✦`);
+          }
+          if (g.rulesTitle) {
+            const cleanTitle = g.rulesTitle.replace(/championship/gi, "").trim();
+            setRulesTitle(cleanTitle || "Rules & Protocols");
+          }
           if (g.eventName) {
             setEventName(g.eventName);
           }
@@ -131,63 +136,37 @@ export default function InstructionsPage() {
   };
 
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-8 bg-transparent text-slate-200">
-      {/* Top Animation Character & Announcement */}
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-center sm:text-left">
-        <div className="relative w-28 h-36 shrink-0 [animation:candleFloat_6s_ease-in-out_infinite]">
-          <Image
-            src="/hp-assets/hermione-chibi.png"
-            alt="Briefing Guide"
-            fill
-            sizes="112px"
-            priority
-            className="object-contain drop-shadow-[0_0_20px_rgba(255,215,0,0.4)]"
-          />
-        </div>
-        <div className="space-y-1">
-          <div className="ww-category-badge">✦ PRE-EXAMINATION BRIEFING ✦</div>
-          <h2 className="font-cinzel text-xl sm:text-2xl font-bold text-[#ffd700]">
-            Decrees &amp; Code of Honor
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-300 font-sans max-w-md">
-            &ldquo;Books! And cleverness! There are more important things — friendship and bravery. Follow every decree to safeguard your team&apos;s victory.&rdquo;
-          </p>
-        </div>
-      </div>
-
+    <div className="py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full space-y-8 bg-transparent text-slate-200">
       {/* Header */}
-      <div className="text-center space-y-2 border-t border-[#c5a059]/20 pt-6">
+      <div className="text-center space-y-3 pt-2">
         <div className="ww-category-badge">
           <span>{rulesBadge}</span>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+        <h1 className="text-3xl sm:text-5xl font-cinzel font-extrabold text-[#ffd700] tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
           {rulesTitle}
         </h1>
-        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto font-sans leading-relaxed">
-          Please review the official decrees of <strong className="text-[#ffd700]">{eventName}</strong> thoroughly before beginning the {durationMinutes > 0 ? `${durationMinutes}-minute ` : ""}examination.
-        </p>
       </div>
 
-      {/* Contest Rules Sections (Dynamically loaded directly from Firebase Firestore) */}
-      <div className="space-y-6">
-        {isLoadingRules ? (
-          <div className="p-12 text-center space-y-3 bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl">
-            <Loader2 className="w-8 h-8 animate-spin text-[#ffd700] mx-auto" />
-            <p className="font-cinzel text-sm text-amber-200">
-              Retrieving Official Decrees from Firebase...
-            </p>
-          </div>
-        ) : ruleSections.length === 0 ? (
-          <div className="p-8 text-center bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl text-slate-400 text-sm font-sans">
-            No active decrees configured in Firebase. Please proceed according to championship guidelines.
-          </div>
-        ) : (
-          ruleSections.map((section) => {
+      {/* Contest Rules Sections (Split into Left and Right Side Design) */}
+      {isLoadingRules ? (
+        <div className="p-12 text-center space-y-3 bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl">
+          <Loader2 className="w-8 h-8 animate-spin text-[#ffd700] mx-auto" />
+          <p className="font-cinzel text-sm text-amber-200">
+            Retrieving Official Rules &amp; Protocols from Firebase...
+          </p>
+        </div>
+      ) : ruleSections.length === 0 ? (
+        <div className="p-8 text-center bg-[#0c0e15]/80 border border-[#c5a059]/30 rounded-2xl text-slate-400 text-sm font-sans">
+          No active rules configured in Firebase. Please proceed according to event guidelines.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+          {ruleSections.map((section) => {
             const Icon = section.icon || RULE_ICONS[section.id] || Sparkles;
             return (
               <div
                 key={section.id}
-                className="p-6 ww-card space-y-4 border border-[#c5a059]/30 hover:border-[#ffd700]/70 transition-all shadow-lg"
+                className="p-6 ww-card space-y-4 border border-[#c5a059]/30 hover:border-[#ffd700]/70 transition-all shadow-lg flex flex-col justify-start"
               >
                 {/* Section Header */}
                 <div className="flex items-center gap-3 pb-3 border-b border-[#c5a059]/25">
@@ -218,9 +197,9 @@ export default function InstructionsPage() {
                 </ul>
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       {/* Acknowledgment Agreement */}
       <div className="ww-card p-6 sm:p-8 space-y-5">
@@ -236,7 +215,7 @@ export default function InstructionsPage() {
             )}
           </div>
           <span className="text-xs sm:text-sm text-slate-200 leading-relaxed font-sans">
-            Both registered team members have read, understood, and solemnly agree to adhere to all the rules of <strong className="text-[#ffd700]">{siteConfig.name}</strong>. We confirm that we are using only this designated computer and understand that violations will lead to instant disqualification.
+            Both team members agree to follow all rules of <strong className="text-[#ffd700]">NATIONAL LEVEL CODATHAN 2k26</strong>.
           </span>
         </label>
 
