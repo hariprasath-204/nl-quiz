@@ -88,7 +88,10 @@ export default function InstructionsPage() {
             setRulesBadge(cleanBadge.startsWith("✦") ? cleanBadge : `✦ ${cleanBadge} ✦`);
           }
           if (g.rulesTitle) {
-            const cleanTitle = g.rulesTitle.replace(/championship/gi, "").trim();
+            const cleanTitle = g.rulesTitle
+              .replace(/championship/gi, "")
+              .replace(/competition/gi, "")
+              .trim();
             setRulesTitle(cleanTitle || "Rules & Protocols");
           }
           if (g.eventName) {
@@ -103,7 +106,14 @@ export default function InstructionsPage() {
       .then((r) => r.json())
       .then((data) => {
         if (data.success && Array.isArray(data.rules) && data.rules.length > 0) {
-          setRuleSections(data.rules);
+          const sanitizedRules = data.rules.map((r: RuleSection) => ({
+            ...r,
+            title: r.title.replace(/competition/gi, "").replace(/championship/gi, "").trim(),
+            points: r.points.map((p: string) =>
+              p.replace(/championship/gi, "event").replace(/competition/gi, "event")
+            ),
+          }));
+          setRuleSections(sanitizedRules);
         }
       })
       .catch((err) => console.error("Failed to load rules from Firebase:", err))
@@ -143,7 +153,7 @@ export default function InstructionsPage() {
           <span>{rulesBadge}</span>
         </div>
         <h1 className="text-3xl sm:text-5xl font-cinzel font-extrabold text-[#ffd700] tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-          {rulesTitle}
+          {rulesTitle.replace(/competition/gi, "").replace(/championship/gi, "").trim() || "Rules & Protocols"}
         </h1>
       </div>
 
@@ -178,7 +188,7 @@ export default function InstructionsPage() {
                       {section.id}.
                     </span>
                     <h3 className="font-cinzel text-base sm:text-lg font-bold text-white tracking-wide">
-                      {section.title}
+                      {section.title.replace(/competition/gi, "").replace(/championship/gi, "").trim()}
                     </h3>
                   </div>
                 </div>

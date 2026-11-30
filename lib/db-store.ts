@@ -34,9 +34,9 @@ import { computeLineDiff, calculateErrorClearCount } from "./utils";
 export const DEFAULT_RULE_SECTIONS: RuleSectionItem[] = [
   {
     id: 1,
-    title: "Competition Rounds & Format",
+    title: "Rounds & Format",
     points: [
-      "The championship consists of 4 distinct rounds: Classic MCQ, Letter Hunt, Picture Link, and Match the Order.",
+      "The event consists of 4 distinct rounds: Classic MCQ, Letter Hunt, Picture Link, and Match the Order.",
       "Questions are delivered one by one in sequence. Rounds without configured questions are skipped automatically.",
     ],
   },
